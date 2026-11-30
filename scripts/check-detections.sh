@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # =============================================================================
-# check-detections.sh - vérifie, sur le capteur, que les attaques de
-#                       attack-tests.sh ont bien été détectées
+# check-detections.sh - vérifie que les attaques de attack-tests.sh (TP1)
+#                       et hids-tests.sh (TP2) ont bien été détectées
 #
-# Lit les alertes Suricata (eve.json) et les notices Zeek (notice.log),
-# puis affiche, pour chaque catégorie d'attaque, le nombre de détections
-# de chaque outil.
+# TP1 (sur le capteur) : alertes Suricata (eve.json) et notices Zeek
+#                        (notice.log), par catégorie d'attaque.
+# TP2 (sur le manager) : alertes Wazuh (alerts.json), par scénario.
+# Chaque partie n'est affichée que si ses fichiers sont lisibles : le script
+# se lance donc aussi bien sur le capteur que sur le manager Wazuh.
 #
 # Usage : sudo ./check-detections.sh [minutes]
 #   minutes : ne compter que les événements des N dernières minutes
@@ -13,6 +15,7 @@
 #
 # Variables : EVE (/var/log/suricata/eve.json)
 #             ZEEK_LOGS (/opt/zeek/logs/current)
+#             WAZUH_ALERTS (/var/ossec/logs/alerts/alerts.json)
 # =============================================================================
 set -euo pipefail
 
@@ -20,6 +23,7 @@ MINUTES="${1:-60}"
 EVE="${EVE:-/var/log/suricata/eve.json}"
 ZEEK_LOGS="${ZEEK_LOGS:-/opt/zeek/logs/current}"
 NOTICE="$ZEEK_LOGS/notice.log"
+WAZUH_ALERTS="${WAZUH_ALERTS:-/var/ossec/logs/alerts/alerts.json}"
 
 command -v jq >/dev/null || { echo "jq est requis : sudo apt install jq" >&2; exit 1; }
 [[ "$MINUTES" =~ ^[0-9]+$ ]] || { echo "Usage : $0 [minutes]" >&2; exit 1; }
@@ -27,21 +31,23 @@ command -v jq >/dev/null || { echo "jq est requis : sudo apt install jq" >&2; ex
 SINCE=0
 (( MINUTES > 0 )) && SINCE=$(( $(date +%s) - MINUTES * 60 ))
 
+# Horodatage Suricata / Wazuh -> secondes epoch UTC
+# ex. "2026-11-30T13:09:00.123456+0100" ou "2026-11-30T13:09:00.123+0000"
+JQ_EPOCH='
+  def epoch:
+    (.[0:19] + "Z" | fromdateiso8601)
+    - ((if .[-5:-4] == "-" then -1 else 1 end)
+       * ((.[-4:-2] | tonumber) * 3600 + (.[-2:] | tonumber) * 60));
+'
+
 # --- Comptage des SID Suricata -----------------------------------------------
 declare -A SID_COUNT=()
 if [[ -r "$EVE" ]]; then
   while read -r n sid; do SID_COUNT[$sid]=$n; done < <(
-    jq -r --argjson since "$SINCE" '
-      # "2026-11-30T13:09:00.123456+0100" -> secondes epoch UTC
-      def epoch:
-        (.[0:19] + "Z" | fromdateiso8601)
-        - ((if .[-5:-4] == "-" then -1 else 1 end)
-           * ((.[-4:-2] | tonumber) * 3600 + (.[-2:] | tonumber) * 60));
+    jq -r --argjson since "$SINCE" "$JQ_EPOCH"'
       select(.event_type == "alert")
       | select((.timestamp | epoch) >= $since)
       | .alert.signature_id' "$EVE" 2>/dev/null | sort | uniq -c)
-else
-  echo "[!] $EVE illisible - Suricata ignoré" >&2
 fi
 
 # --- Comptage des notices Zeek -----------------------------------------------
@@ -49,8 +55,21 @@ declare -A NOTE_COUNT=()
 if [[ -r "$NOTICE" ]]; then
   while read -r n note; do NOTE_COUNT[$note]=$n; done < <(
     jq -r --argjson since "$SINCE" 'select(.ts >= $since) | .note' "$NOTICE" 2>/dev/null | sort | uniq -c)
-else
-  echo "[!] $NOTICE absent (aucune notice Zeek pour l'instant, ou chemin à adapter)" >&2
+fi
+
+# --- Comptage des règles Wazuh -----------------------------------------------
+declare -A RULE_COUNT=()
+if [[ -r "$WAZUH_ALERTS" ]]; then
+  while read -r n rid; do RULE_COUNT[$rid]=$n; done < <(
+    jq -r --argjson since "$SINCE" "$JQ_EPOCH"'
+      select((.timestamp | epoch) >= $since) | .rule.id' "$WAZUH_ALERTS" 2>/dev/null | sort | uniq -c)
+fi
+
+HAS_NIDS=0; [[ -r "$EVE" || -r "$NOTICE" ]] && HAS_NIDS=1
+HAS_HIDS=0; [[ -r "$WAZUH_ALERTS" ]] && HAS_HIDS=1
+if (( ! HAS_NIDS && ! HAS_HIDS )); then
+  echo "Aucun log lisible : $EVE, $NOTICE, $WAZUH_ALERTS (lancer avec sudo ?)" >&2
+  exit 1
 fi
 
 # --- Tableau des résultats ---------------------------------------------------
@@ -79,33 +98,80 @@ fmt() {  # nombre -> texte coloré
 
 periode="toutes les données"
 (( MINUTES > 0 )) && periode="les $MINUTES dernières minutes"
-printf '\nDétections sur %s\n\n' "$periode"
-printf '%-32s %-10s %-10s %s\n' "Catégorie" "Suricata" "Zeek" "Statut"
-printf '%.0s-' {1..66}; echo
+STATUT_OK=$'\e[32mDÉTECTÉ\e[0m'
+STATUT_KO=$'\e[31mNON DÉTECTÉ\e[0m'
 
-total=0; detected=0
-for line in "${CHECKS[@]}"; do
-  IFS='|' read -r label sids notes <<< "$line"
-  s=0; for sid in $sids; do s=$(( s + ${SID_COUNT[$sid]:-0} )); done
-  if [[ -n "$notes" ]]; then
-    z=0; for n in $notes; do z=$(( z + ${NOTE_COUNT[$n]:-0} )); done
-  else
-    z="-"
-  fi
-  total=$(( total + 1 ))
-  if (( s > 0 )) || [[ "$z" != "-" && "$z" -gt 0 ]]; then
-    detected=$(( detected + 1 )); statut=$'\e[32mDÉTECTÉ\e[0m'
-  else
-    statut=$'\e[31mNON DÉTECTÉ\e[0m'
-  fi
-  printf '%-32s %s %s %s\n' "$label" "$(fmt "$s")" "$(fmt "$z")" "$statut"
-done
-printf '%.0s-' {1..66}; echo
-printf '%d / %d catégories détectées    (- : pas de détection Zeek prévue)\n\n' "$detected" "$total"
+# --- TP1 : NIDS --------------------------------------------------------------
+if (( HAS_NIDS )); then
+  [[ -r "$EVE" ]]    || echo "[!] $EVE illisible - colonne Suricata à 0" >&2
+  [[ -r "$NOTICE" ]] || echo "[!] $NOTICE absent (aucune notice Zeek pour l'instant, ou chemin à adapter)" >&2
 
-# Autres notices Zeek (scripts Zeek standards : traceroute, certificats...)
-others=$(for k in "${!NOTE_COUNT[@]}"; do
-  grep -qw -- "$k" <<< "${CHECKS[*]}" || printf '  %-40s %s\n' "$k" "${NOTE_COUNT[$k]}"
-done)
-[[ -n "$others" ]] && printf 'Autres notices Zeek :\n%s\n\n' "$others"
+  printf '\nTP1 - NIDS : détections sur %s\n\n' "$periode"
+  printf '%-32s %-10s %-10s %s\n' "Catégorie" "Suricata" "Zeek" "Statut"
+  printf '%.0s-' {1..66}; echo
+
+  total=0; detected=0
+  for line in "${CHECKS[@]}"; do
+    IFS='|' read -r label sids notes <<< "$line"
+    s=0; for sid in $sids; do s=$(( s + ${SID_COUNT[$sid]:-0} )); done
+    if [[ -n "$notes" ]]; then
+      z=0; for n in $notes; do z=$(( z + ${NOTE_COUNT[$n]:-0} )); done
+    else
+      z="-"
+    fi
+    total=$(( total + 1 ))
+    if (( s > 0 )) || [[ "$z" != "-" && "$z" -gt 0 ]]; then
+      detected=$(( detected + 1 )); statut=$STATUT_OK
+    else
+      statut=$STATUT_KO
+    fi
+    printf '%-32s %s %s %s\n' "$label" "$(fmt "$s")" "$(fmt "$z")" "$statut"
+  done
+  printf '%.0s-' {1..66}; echo
+  printf '%d / %d catégories détectées    (- : pas de détection Zeek prévue)\n\n' "$detected" "$total"
+
+  # Autres notices Zeek (scripts Zeek standards : traceroute, certificats...)
+  others=$(for k in "${!NOTE_COUNT[@]}"; do
+    grep -qw -- "$k" <<< "${CHECKS[*]}" || printf '  %-40s %s\n' "$k" "${NOTE_COUNT[$k]}"
+  done)
+  [[ -n "$others" ]] && printf 'Autres notices Zeek :\n%s\n\n' "$others"
+fi
+
+# --- TP2 : HIDS (Wazuh) ------------------------------------------------------
+# Scénario | règles Wazuh attendues | script de test
+HIDS_CHECKS=(
+  "Brute force SSH (hôte)|5712 5763 100201|attack-tests bruteforce"
+  "Connexion après brute force|40112 100202|attack-tests compromission"
+  "Attaque web (logs serveur)|31103 31104 31105 100220|attack-tests web"
+  "Attaque web réussie (HTTP 200)|31106 100221|attack-tests web"
+  "Nouvel utilisateur|5902 100210|hids-tests"
+  "Fichiers de comptes / sudoers|100211|hids-tests"
+  "Clé SSH autorisée|100212|hids-tests"
+  "Tâche planifiée (cron)|100213|hids-tests"
+  "Webshell (racine web)|100222|hids-tests"
+  "Réponse active (IP bloquée)|651 100230|attack-tests bruteforce"
+)
+
+if (( HAS_HIDS )); then
+  printf '\nTP2 - HIDS : alertes Wazuh sur %s\n\n' "$periode"
+  printf '%-32s %-10s %-28s %s\n' "Scénario" "Wazuh" "Généré par" "Statut"
+  printf '%.0s-' {1..84}; echo
+
+  total=0; detected=0
+  for line in "${HIDS_CHECKS[@]}"; do
+    IFS='|' read -r label rids source <<< "$line"
+    w=0; for r in $rids; do w=$(( w + ${RULE_COUNT[$r]:-0} )); done
+    total=$(( total + 1 ))
+    if (( w > 0 )); then detected=$(( detected + 1 )); statut=$STATUT_OK; else statut=$STATUT_KO; fi
+    printf '%-32s %s %-28s %s\n' "$label" "$(fmt "$w")" "$source" "$statut"
+  done
+  printf '%.0s-' {1..84}; echo
+  printf '%d / %d scénarios détectés\n\n' "$detected" "$total"
+
+  # Règles TP2 (100200-100299) les plus déclenchées
+  tp2=$(for k in "${!RULE_COUNT[@]}"; do
+    [[ "$k" =~ ^1002[0-9][0-9]$ ]] && printf '  %-10s %s\n' "$k" "${RULE_COUNT[$k]}"
+  done | sort)
+  [[ -n "$tp2" ]] && printf 'Règles locales TP2 déclenchées :\n%s\n\n' "$tp2"
+fi
 exit 0

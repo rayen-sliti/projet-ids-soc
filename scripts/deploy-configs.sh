@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # =============================================================================
-# deploy-configs.sh - déploie les configurations du dépôt sur le capteur
+# deploy-configs.sh - déploie les configurations du dépôt (TP1 et TP2)
 #
-# Usage : sudo ./deploy-configs.sh [suricata] [zeek] [splunk] [grafana]
-#         (sans argument : tous les composants)
+# Usage : sudo ./deploy-configs.sh [suricata] [zeek] [splunk] [grafana] [wazuh]
+#   Sans argument : tous les composants installés sur cette machine (les
+#   absents sont ignorés). Avec arguments : un composant absent est une erreur.
+#
+#   splunk : applications tp1_nids et tp2_hids
+#   wazuh  : manager Wazuh (ossec.conf, local_rules.xml, agent.conf du groupe default)
 #
 # Les fichiers système remplacés sont sauvegardés en <fichier>.bak.<date>.
 # Chaque configuration est testée avant le redémarrage du service.
@@ -18,6 +22,14 @@ info()  { printf '\e[1;34m[*]\e[0m %s\n' "$*"; }
 ok()    { printf '\e[1;32m[+]\e[0m %s\n' "$*"; }
 warn()  { printf '\e[1;33m[!]\e[0m %s\n' "$*"; }
 die()   { printf '\e[1;31m[x]\e[0m %s\n' "$*" >&2; exit 1; }
+
+EXPLICIT=0   # 1 si les composants ont été donnés en argument
+# Composant non installé : erreur s'il a été demandé, sinon simplement ignoré
+missing() {
+  (( EXPLICIT )) && die "$1"
+  warn "$1 - ignoré"
+  return 0
+}
 
 [[ $EUID -eq 0 ]] || die "À lancer en root : sudo $0 $*"
 
@@ -35,7 +47,7 @@ install_file() {
 
 deploy_suricata() {
   info "Suricata"
-  command -v suricata >/dev/null || die "Suricata absent (lancer install-capteur.sh)"
+  command -v suricata >/dev/null || { missing "Suricata absent (lancer install-capteur.sh)"; return 0; }
   install_file "$REPO/suricata/suricata.yaml" /etc/suricata/suricata.yaml
   install_file "$REPO/suricata/rules/local.rules" /etc/suricata/rules/local.rules
 
@@ -62,7 +74,7 @@ deploy_zeek() {
   elif [[ -x /opt/zeek/bin/zeek-config ]]; then
     prefix="$(/opt/zeek/bin/zeek-config --prefix)"
   else
-    die "Zeek absent (lancer install-capteur.sh)"
+    missing "Zeek absent (lancer install-capteur.sh)"; return 0
   fi
   local zeekctl="$prefix/bin/zeekctl"
   local etc="$prefix/etc"
@@ -83,30 +95,64 @@ deploy_zeek() {
 
 deploy_splunk() {
   info "Splunk"
-  [[ -x "$SPLUNK_HOME/bin/splunk" ]] || { warn "Splunk absent de $SPLUNK_HOME - ignoré"; return 0; }
-  local app_dst="$SPLUNK_HOME/etc/apps/tp1_nids"
-  if [[ -d "$app_dst" ]]; then
-    cp -a "$app_dst" "$app_dst.bak.$STAMP"
-    info "  sauvegarde : $app_dst.bak.$STAMP"
-    rm -rf "$app_dst"
-  fi
-  cp -r "$REPO/splunk/tp1_nids" "$app_dst"
-  chown -R "$(stat -c %U "$SPLUNK_HOME")": "$app_dst"
-  "$SPLUNK_HOME/bin/splunk" btool check --app=tp1_nids || die "Configuration Splunk invalide"
+  [[ -x "$SPLUNK_HOME/bin/splunk" ]] || { missing "Splunk absent de $SPLUNK_HOME"; return 0; }
+  local app app_dst owner
+  owner="$(stat -c %U "$SPLUNK_HOME")"
+  # tp1_nids d'abord : tp2_hids utilise ses index suricata et zeek
+  for app in tp1_nids tp2_hids; do
+    app_dst="$SPLUNK_HOME/etc/apps/$app"
+    if [[ -d "$app_dst" ]]; then
+      # sauvegarde hors de etc/apps, sinon Splunk la chargerait comme une app
+      mkdir -p "$SPLUNK_HOME/etc/apps-backup"
+      mv "$app_dst" "$SPLUNK_HOME/etc/apps-backup/$app.$STAMP"
+      info "  sauvegarde : $SPLUNK_HOME/etc/apps-backup/$app.$STAMP"
+    fi
+    cp -r "$REPO/splunk/$app" "$app_dst"
+    chown -R "$owner": "$app_dst"
+    "$SPLUNK_HOME/bin/splunk" btool check --app="$app" || die "Configuration Splunk invalide ($app)"
+    ok "  application $app"
+  done
   "$SPLUNK_HOME/bin/splunk" restart
-  ok "Application tp1_nids installée"
+  ok "Splunk redémarré"
 }
 
 deploy_grafana() {
   info "Grafana (Docker)"
-  command -v docker >/dev/null || { warn "Docker absent - ignoré"; return 0; }
-  [[ -f "$REPO/grafana/.env" ]] || die "Créer grafana/.env à partir de grafana/.env.example (mot de passe admin)"
+  command -v docker >/dev/null || { missing "Docker absent"; return 0; }
+  [[ -f "$REPO/grafana/.env" ]] || { missing "grafana/.env absent (le créer à partir de .env.example)"; return 0; }
   (cd "$REPO/grafana" && docker compose up -d)
   ok "Grafana sur http://$(hostname -I | awk '{print $1}'):3000"
 }
 
+deploy_wazuh() {
+  info "Wazuh manager"
+  local ossec=/var/ossec
+  [[ -x "$ossec/bin/wazuh-analysisd" ]] || { missing "Wazuh manager absent de $ossec"; return 0; }
+
+  install_file "$REPO/wazuh/ossec.conf"                "$ossec/etc/ossec.conf"
+  install_file "$REPO/wazuh/rules/local_rules.xml"     "$ossec/etc/rules/local_rules.xml"
+  install_file "$REPO/wazuh/shared/default/agent.conf" "$ossec/etc/shared/default/agent.conf"
+  chown root:wazuh "$ossec/etc/ossec.conf" "$ossec/etc/rules/local_rules.xml"
+  chown wazuh:wazuh "$ossec/etc/shared/default/agent.conf"
+  chmod 660 "$ossec/etc/ossec.conf" "$ossec/etc/rules/local_rules.xml" "$ossec/etc/shared/default/agent.conf"
+
+  if ! grep -q '<indexer>' "$ossec/etc/ossec.conf" || [[ ! -f /etc/filebeat/certs/root-ca.pem ]]; then
+    warn "  Pas d'indexer Wazuh détecté : passer <vulnerability-detection> et <indexer> à <enabled>no</enabled>"
+  fi
+
+  info "  Test de la configuration et des règles"
+  "$ossec/bin/wazuh-analysisd" -t || die "Configuration ou règles Wazuh invalides"
+  "$ossec/bin/verify-agent-conf" || die "agent.conf invalide"
+  systemctl restart wazuh-manager
+  ok "Wazuh manager redémarré - agent.conf poussé aux agents du groupe default"
+}
+
 COMPONENTS=("$@")
-[[ ${#COMPONENTS[@]} -gt 0 ]] || COMPONENTS=(suricata zeek splunk grafana)
+if [[ ${#COMPONENTS[@]} -gt 0 ]]; then
+  EXPLICIT=1
+else
+  COMPONENTS=(suricata zeek wazuh splunk grafana)
+fi
 
 for c in "${COMPONENTS[@]}"; do
   case "$c" in
@@ -114,7 +160,8 @@ for c in "${COMPONENTS[@]}"; do
     zeek)     deploy_zeek ;;
     splunk)   deploy_splunk ;;
     grafana)  deploy_grafana ;;
-    *) die "Composant inconnu : $c (suricata, zeek, splunk, grafana)" ;;
+    wazuh)    deploy_wazuh ;;
+    *) die "Composant inconnu : $c (suricata, zeek, splunk, grafana, wazuh)" ;;
   esac
 done
 

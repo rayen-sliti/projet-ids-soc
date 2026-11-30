@@ -8,14 +8,23 @@
 # cible.
 #
 # Usage : sudo ./attack-tests.sh <ip_cible> [test ...]
-#   Tests : icmp scan bruteforce web tools ftp telnet dns   (défaut : tous)
+#   Tests TP1 : icmp scan bruteforce web tools ftp telnet dns
+#   Test TP2  : compromission (brute force SSH puis connexion réussie)
+#   Défaut    : tous les tests
 #   Ex.   : sudo ./attack-tests.sh 192.168.10.20
 #           sudo ./attack-tests.sh 192.168.10.20 scan web
 #
 # Variables : WEB_PORT (80), SSH_USER (root), DNS_SERVER (cible)
-# Outils    : nmap, curl, nc (obligatoires) ; hydra, dig (optionnels)
+#             SSH_TEST_USER / SSH_TEST_PASS : compte de TEST existant sur la
+#             cible, pour le scénario compromission (sinon le test est ignoré)
+# Outils    : nmap, curl, nc (obligatoires) ; hydra, dig, sshpass (optionnels)
 #
-# Ensuite, sur le capteur : sudo ./check-detections.sh
+# Attention (TP2) : la réponse active Wazuh bloque l'IP attaquante 10 min après
+# un brute force SSH. Pour le scénario compromission, ajouter l'IP de cette
+# machine dans <white_list> de wazuh/ossec.conf, ou lancer ce test seul et en
+# premier. Les attaques suivantes vers cette cible seront sinon bloquées.
+#
+# Ensuite, sur le capteur / manager : sudo ./check-detections.sh
 # =============================================================================
 set -uo pipefail
 
@@ -126,14 +135,40 @@ test_dns() {
   fi
 }
 
+test_compromission() {
+  info "TP2 - Compromission : brute force SSH puis connexion réussie (Wazuh 100201 -> 100202)"
+  if [[ -z "${SSH_TEST_USER:-}" || -z "${SSH_TEST_PASS:-}" ]]; then
+    warn "SSH_TEST_USER / SSH_TEST_PASS non définis : test ignoré"
+    warn "  ex. : sudo SSH_TEST_USER=tp2user SSH_TEST_PASS='...' $0 $TARGET compromission"
+    return 0
+  fi
+  have sshpass || { warn "sshpass absent (sudo apt install sshpass) : test ignoré"; return 0; }
+
+  local ssh_opts=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
+                  -o PreferredAuthentications=password -o PubkeyAuthentication=no
+                  -o NumberOfPasswordPrompts=1 -o ConnectTimeout=5 -o LogLevel=ERROR)
+  step "10 échecs d'authentification pour $SSH_TEST_USER"
+  for i in $(seq -w 10); do
+    sshpass -p "tp2-faux-$i" ssh "${ssh_opts[@]}" "$SSH_TEST_USER@$TARGET" true 2>/dev/null || true
+  done
+  step "Connexion avec le bon mot de passe"
+  if SSHPASS="$SSH_TEST_PASS" sshpass -e ssh "${ssh_opts[@]}" "$SSH_TEST_USER@$TARGET" \
+       'echo "connecté sur $(hostname)"' 2>/dev/null; then
+    :
+  else
+    warn "Connexion refusée : IP bloquée par la réponse active Wazuh, ou identifiants incorrects"
+  fi
+}
+
 # --- Lancement ---------------------------------------------------------------
 TESTS=("$@")
-[[ ${#TESTS[@]} -gt 0 ]] || TESTS=(icmp scan bruteforce web tools ftp telnet dns)
+# compromission en premier : les autres brute force déclencheraient le blocage
+[[ ${#TESTS[@]} -gt 0 ]] || TESTS=(compromission icmp scan bruteforce web tools ftp telnet dns)
 
 START="$(date '+%Y-%m-%d %H:%M:%S')"
 for t in "${TESTS[@]}"; do
   case "$t" in
-    icmp|scan|bruteforce|web|tools|ftp|telnet|dns) "test_$t" ;;
+    icmp|scan|bruteforce|web|tools|ftp|telnet|dns|compromission) "test_$t" ;;
     *) die "Test inconnu : $t" ;;
   esac
 done
