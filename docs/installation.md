@@ -1,5 +1,7 @@
 # Installation et validation (TP1 et TP2)
 
+> **Tu n'as pas encore créé les VM ?** Commence par [mise-en-place-vms.md](mise-en-place-vms.md) (création des réseaux et des machines sous VMware), puis reviens ici pour déployer les logiciels.
+
 L'architecture est **distribuée** sur le réseau de gestion `192.168.20.0/24` : la sonde, Splunk, Grafana et le manager Wazuh sont des machines distinctes (voir `docs/architecture.md`). Elles peuvent être regroupées sur une seule VM dotée d'assez de mémoire, mais les commandes ci-dessous supposent la séparation.
 
 ## Prérequis
