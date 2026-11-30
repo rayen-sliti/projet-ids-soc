@@ -83,6 +83,7 @@ sudo ./scripts/check-detections.sh 30
 - [Matrice MITRE ATT&CK](docs/matrice-mitre.md) : couverture des techniques par couche (NIDS / HIDS / corrélation)
 - [Registre des tests](docs/registre-tests.md) : modèle à remplir pendant les scénarios (commande, délai, IDs)
 - [Runbook SOC](docs/runbook-soc.md) : procédure de réponse de l'analyste par type d'alerte
+- [Dossier de rendu](docs/RENDU.md) : page de garde, livrables L1–L4 et checklist de dépôt
 
 Générer les livrables à rendre (archives ZIP L2 + exports JSON L3) : `./scripts/make-livrables.sh` → dossier `livrables/`.
 
