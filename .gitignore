@@ -1,0 +1,42 @@
+# Logs Suricata
+suricata/logs/
+*.log
+eve.json
+eve*.json
+fast.log
+stats.log
+
+# Logs Zeek
+zeek/logs/
+zeek/spool/
+*.log.gz
+
+# Captures réseau
+*.pcap
+*.pcapng
+*.cap
+
+# Données Splunk / Grafana
+splunk/var/
+splunk/data/
+grafana/data/
+*.db
+
+# Secrets
+.env
+*.key
+*.pem
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Éditeurs / système
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
