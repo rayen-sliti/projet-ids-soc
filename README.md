@@ -43,8 +43,32 @@ sudo ./scripts/check-detections.sh 30
 - Splunk : `http://<capteur>:8000` (app « TP1 NIDS »)
 - Grafana : `http://<capteur>:3000` (tableau de bord « TP1 NIDS - Vue d'ensemble »)
 
+### TP2 (Wazuh)
+
+```bash
+# Manager Wazuh (après l'installeur officiel all-in-one)
+sudo ./scripts/deploy-configs.sh wazuh splunk
+
+# Chaque hôte surveillé
+sudo ./scripts/install-wazuh-agent.sh <ip_manager>
+
+# Attaquant (IP en liste blanche de la réponse active, voir docs/installation.md)
+sudo SSH_TEST_USER=tp2user SSH_TEST_PASS='...' ./scripts/attack-tests.sh <ip_cible> compromission web
+
+# Hôte surveillé : persistance et webshell simulés puis nettoyés
+sudo ./scripts/hids-tests.sh
+
+# Manager : bilan
+sudo ./scripts/check-detections.sh 30
+```
+
+- Splunk : app « TP2 HIDS + NIDS » (tableau de bord `tp2_correlation`)
+
 ## Documentation
 
 - [Architecture](docs/architecture.md) : schéma, flux de données, choix techniques
 - [Installation et validation](docs/installation.md) : procédure pas à pas, dépannage
-- [Rapport du TP](docs/rapport-tp1.md) : objectifs, mise en œuvre, scénarios, résultats (à compléter)
+- [Rapport TP1 (NIDS)](docs/rapport-tp1.md) : objectifs, mise en œuvre, scénarios, résultats (à compléter)
+- [Rapport TP2 (HIDS + corrélation)](docs/rapport-tp2.md) : Wazuh, règles locales, corrélations, résultats (à compléter)
+
+L'architecture et l'installation couvrent les deux TP (partie TP2 en fin de document).

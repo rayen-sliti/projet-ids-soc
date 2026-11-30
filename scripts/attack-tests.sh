@@ -19,10 +19,11 @@
 #             cible, pour le scénario compromission (sinon le test est ignoré)
 # Outils    : nmap, curl, nc (obligatoires) ; hydra, dig, sshpass (optionnels)
 #
-# Attention (TP2) : la réponse active Wazuh bloque l'IP attaquante 10 min après
-# un brute force SSH. Pour le scénario compromission, ajouter l'IP de cette
-# machine dans <white_list> de wazuh/ossec.conf, ou lancer ce test seul et en
-# premier. Les attaques suivantes vers cette cible seront sinon bloquées.
+# Attention (TP2) : la réponse active Wazuh bloque l'IP attaquante 10 min dès
+# le 8e échec SSH, donc AVANT la connexion réussie du scénario compromission.
+# Pour ce scénario, l'IP de cette machine doit être dans <white_list> de
+# wazuh/ossec.conf. Sans cela, la connexion et les tests suivants vers cette
+# cible seront bloqués pendant 10 minutes.
 #
 # Ensuite, sur le capteur / manager : sudo ./check-detections.sh
 # =============================================================================
@@ -156,13 +157,14 @@ test_compromission() {
        'echo "connecté sur $(hostname)"' 2>/dev/null; then
     :
   else
-    warn "Connexion refusée : IP bloquée par la réponse active Wazuh, ou identifiants incorrects"
+    warn "Connexion refusée : IP bloquée par la réponse active Wazuh (ajouter cette IP"
+    warn "  dans <white_list> de wazuh/ossec.conf) ou identifiants incorrects"
   fi
 }
 
 # --- Lancement ---------------------------------------------------------------
 TESTS=("$@")
-# compromission en premier : les autres brute force déclencheraient le blocage
+# compromission en premier : il compte sur un historique d'échecs propre
 [[ ${#TESTS[@]} -gt 0 ]] || TESTS=(compromission icmp scan bruteforce web tools ftp telnet dns)
 
 START="$(date '+%Y-%m-%d %H:%M:%S')"
