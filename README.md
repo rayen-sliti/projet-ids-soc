@@ -85,6 +85,8 @@ sudo ./scripts/check-detections.sh 30
 - [Runbook SOC](docs/runbook-soc.md) : procédure de réponse de l'analyste par type d'alerte
 - [Dossier de rendu](docs/RENDU.md) : page de garde, livrables L1–L4 et checklist de dépôt
 
+Lancer une session de test (détecte le rôle de la machine : Kali, hôte surveillé ou sonde/manager) : `sudo ./scripts/run-all-tests.sh`.
+
 Générer les livrables à rendre (archives ZIP L2 + exports JSON L3) : `./scripts/make-livrables.sh` → dossier `livrables/`.
 
 L'architecture et l'installation couvrent les deux TP (partie TP2 en fin de document).

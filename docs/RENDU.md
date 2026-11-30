@@ -54,10 +54,14 @@ Annexes qui renforcent le rendu : [matrice de conformité](conformite-tp.md), [m
 # 1. Déployer les configurations (sur chaque machine, selon le composant)
 sudo ./scripts/deploy-configs.sh
 
-# 2. Lancer les scénarios depuis Kali, en relevant les alertes en parallèle
-./scripts/check-detections.sh        # terminal 1 (sur la sonde / Splunk)
-./scripts/attack-tests.sh            # terminal 2 (depuis Kali) — TP1
-./scripts/hids-tests.sh              # scénarios HIDS — TP2
+# 2. Lancer les scénarios. Le plus simple : run-all-tests.sh détecte le rôle
+#    de la machine et lance la bonne étape (une commande par machine).
+sudo ./scripts/run-all-tests.sh      # sur Kali -> attaques ; sur l'hôte -> HIDS ;
+                                     # sur la sonde/manager -> vérification
+#    (équivalent manuel, si tu préfères piloter chaque étape :)
+#    sudo ./scripts/attack-tests.sh 192.168.10.20   # depuis Kali — TP1
+#    sudo ./scripts/hids-tests.sh                   # sur l'hôte surveillé — TP2
+#    sudo ./scripts/check-detections.sh 30          # sur la sonde / le manager
 #   → noter dans docs/registre-tests.md : horodatage, IDs d'alertes, délais
 
 # 3. Captures d'écran → docs/captures/ (Splunk, Grafana x3, corrélation, iptables)
