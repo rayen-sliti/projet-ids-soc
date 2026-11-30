@@ -74,7 +74,8 @@ sudo ./scripts/check-detections.sh 30
 
 ## Documentation
 
-- [Architecture](docs/architecture.md) : schéma, flux de données, choix techniques
+- [Rapport d'architecture](docs/rapport-architecture.md) : schéma global du SOC, zones, flux, choix d'architecture
+- [Architecture détaillée](docs/architecture.md) : schémas par TP, flux de données, choix techniques
 - [Installation et validation](docs/installation.md) : procédure pas à pas, dépannage
 - [Rapport TP1 (NIDS)](docs/rapport-tp1.md) : objectifs, mise en œuvre, scénarios, résultats (à compléter)
 - [Rapport TP2 (HIDS + corrélation)](docs/rapport-tp2.md) : Wazuh, règles locales, corrélations, résultats (à compléter)
