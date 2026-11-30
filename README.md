@@ -20,6 +20,26 @@ Mise en place d'un système de détection d'intrusion réseau (NIDS) avec collec
 - **Splunk** : indexation et corrélation des logs Suricata et Zeek.
 - **Grafana** : visualisation des alertes et des métriques réseau.
 
-## Démarrage
+## Démarrage rapide
 
-_À compléter au fil du TP._
+```bash
+# Sur le capteur
+sudo ./scripts/install-capteur.sh eth0
+cp grafana/.env.example grafana/.env      # puis changer le mot de passe
+sudo ./scripts/deploy-configs.sh
+
+# Sur la machine attaquante (cible dans 192.168.10.0/24)
+sudo ./scripts/attack-tests.sh <ip_cible>
+
+# Sur le capteur, environ 1 minute plus tard
+sudo ./scripts/check-detections.sh 30
+```
+
+- Splunk : `http://<capteur>:8000` (app « TP1 NIDS »)
+- Grafana : `http://<capteur>:3000` (tableau de bord « TP1 NIDS - Vue d'ensemble »)
+
+## Documentation
+
+- [Architecture](docs/architecture.md) : schéma, flux de données, choix techniques
+- [Installation et validation](docs/installation.md) : procédure pas à pas, dépannage
+- [Rapport du TP](docs/rapport-tp1.md) : objectifs, mise en œuvre, scénarios, résultats (à compléter)
