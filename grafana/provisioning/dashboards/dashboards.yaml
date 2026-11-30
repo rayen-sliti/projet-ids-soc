@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: TP1 NIDS
+    folder: TP1 NIDS
+    type: file
+    disableDeletion: true
+    allowUiUpdates: true
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards

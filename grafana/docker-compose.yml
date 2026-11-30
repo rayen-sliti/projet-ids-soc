@@ -1,0 +1,68 @@
+# =============================================================================
+# Pile de visualisation TP1 NIDS : Alloy -> Loki -> Grafana
+#
+#   Alloy   : lit /var/log/suricata/eve.json et /opt/zeek/logs/current/*.log
+#   Loki    : stocke les logs (rétention 30 jours)
+#   Grafana : http://<capteur>:3000 - datasource et dashboard provisionnés
+#
+# Lancement (depuis le dossier grafana/) :
+#   cp .env.example .env    # puis changer le mot de passe admin
+#   docker compose up -d
+# =============================================================================
+
+services:
+  loki:
+    image: grafana/loki:3.4.2
+    container_name: tp1-loki
+    command: -config.file=/etc/loki/loki-config.yaml
+    volumes:
+      - ./loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro
+      - loki-data:/loki
+    ports:
+      - "127.0.0.1:3100:3100"
+    restart: unless-stopped
+
+  alloy:
+    image: grafana/alloy:v1.8.0
+    container_name: tp1-alloy
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - alloy-data:/var/lib/alloy/data
+      # Logs du capteur (lecture seule) - adapter si Zeek vient du paquet
+      # de la distribution (ex. /var/log/zeek)
+      - ${SURICATA_LOG_DIR:-/var/log/suricata}:/var/log/suricata:ro
+      - ${ZEEK_LOG_DIR:-/opt/zeek/logs}:/opt/zeek/logs:ro
+    ports:
+      - "127.0.0.1:12345:12345"
+    depends_on:
+      - loki
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.6.0
+    container_name: tp1-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?définir GRAFANA_ADMIN_PASSWORD dans .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/tp1-nids.json
+    volumes:
+      - ./provisioning:/etc/grafana/provisioning:ro
+      - ./dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - loki
+    restart: unless-stopped
+
+volumes:
+  loki-data:
+  alloy-data:
+  grafana-data:
