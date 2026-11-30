@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 790" font-family="'Segoe UI',Arial,sans-serif">
+  <defs>
+    <marker id="aGrey" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L9,3 L0,6 Z" fill="#777"/></marker>
+    <marker id="aBlue" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L9,3 L0,6 Z" fill="#1c3f94"/></marker>
+    <marker id="aRed" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L9,3 L0,6 Z" fill="#cc0000"/></marker>
+    <marker id="aOrange" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L9,3 L0,6 Z" fill="#e69138"/></marker>
+    <marker id="aGray2" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L9,3 L0,6 Z" fill="#555"/></marker>
+  </defs>
+
+  <rect x="0" y="0" width="1180" height="790" fill="#ffffff"/>
+  <text x="590" y="34" text-anchor="middle" font-size="21" font-weight="bold" fill="#222">Architecture globale du SOC — NIDS (TP1) + HIDS (TP2)</text>
+
+  <!-- ===================== Zone réseau surveillé ===================== -->
+  <rect x="30" y="56" width="1120" height="174" rx="12" fill="#fdecec" stroke="#e06666" stroke-width="2"/>
+  <text x="50" y="82" font-size="15" font-weight="bold" fill="#a61c00">Réseau surveillé — 192.168.10.0/24</text>
+
+  <!-- Kali -->
+  <rect x="120" y="104" width="250" height="96" rx="8" fill="#f4cccc" stroke="#cc4125" stroke-width="1.5"/>
+  <text x="245" y="140" text-anchor="middle" font-size="15" font-weight="bold" fill="#5b1a10">Kali — attaquant</text>
+  <text x="245" y="166" text-anchor="middle" font-size="14" fill="#5b1a10">192.168.10.10</text>
+  <text x="245" y="186" text-anchor="middle" font-size="12" fill="#7a3b30">attack-tests.sh</text>
+
+  <!-- Cible -->
+  <rect x="760" y="96" width="330" height="112" rx="8" fill="#fce5cd" stroke="#e69138" stroke-width="1.5"/>
+  <text x="925" y="126" text-anchor="middle" font-size="15" font-weight="bold" fill="#6b4315">Serveur cible (bi-domicilié)</text>
+  <text x="925" y="149" text-anchor="middle" font-size="13" fill="#6b4315">eth0 192.168.10.20 · eth1 192.168.20.20</text>
+  <text x="925" y="170" text-anchor="middle" font-size="13" fill="#6b4315">web (DVWA), SSH, FTP</text>
+  <text x="925" y="191" text-anchor="middle" font-size="13" fill="#6b4315">+ agent Wazuh</text>
+
+  <!-- Kali -> Cible -->
+  <line x1="372" y1="150" x2="756" y2="150" stroke="#cc0000" stroke-width="2.2" marker-end="url(#aRed)"/>
+  <text x="564" y="140" text-anchor="middle" font-size="13" font-weight="bold" fill="#cc0000">attaques</text>
+
+  <!-- ===================== Zone gestion SOC ===================== -->
+  <rect x="30" y="300" width="1120" height="470" rx="12" fill="#e8f0fe" stroke="#3b6fd4" stroke-width="2"/>
+  <text x="50" y="326" font-size="15" font-weight="bold" fill="#1c3f94">Réseau de gestion SOC — 192.168.20.0/24</text>
+
+  <!-- Sonde NIDS -->
+  <rect x="70" y="366" width="310" height="120" rx="8" fill="#d9ead3" stroke="#6aa84f" stroke-width="1.5"/>
+  <text x="225" y="398" text-anchor="middle" font-size="15" font-weight="bold" fill="#274e13">Sonde NIDS</text>
+  <text x="225" y="420" text-anchor="middle" font-size="12.5" fill="#274e13">capture sans IP · gestion 192.168.20.11</text>
+  <text x="225" y="441" text-anchor="middle" font-size="13" fill="#274e13">Suricata + Zeek</text>
+  <text x="225" y="462" text-anchor="middle" font-size="12.5" fill="#38761d">+ Universal Forwarder</text>
+
+  <!-- Manager Wazuh -->
+  <rect x="800" y="366" width="310" height="120" rx="8" fill="#d9ead3" stroke="#6aa84f" stroke-width="1.5"/>
+  <text x="955" y="398" text-anchor="middle" font-size="15" font-weight="bold" fill="#274e13">Manager Wazuh</text>
+  <text x="955" y="420" text-anchor="middle" font-size="13" fill="#274e13">192.168.20.10 (manager seul)</text>
+  <text x="955" y="441" text-anchor="middle" font-size="13" fill="#274e13">règles + réponse active</text>
+  <text x="955" y="462" text-anchor="middle" font-size="12.5" fill="#38761d">+ Universal Forwarder</text>
+
+  <!-- Splunk -->
+  <rect x="420" y="398" width="340" height="192" rx="8" fill="#d9d2e9" stroke="#674ea7" stroke-width="1.5"/>
+  <text x="590" y="430" text-anchor="middle" font-size="15" font-weight="bold" fill="#351c75">Splunk — 192.168.20.30</text>
+  <text x="590" y="456" text-anchor="middle" font-size="12.5" fill="#351c75">index nids_suricata / nids_zeek</text>
+  <text x="590" y="475" text-anchor="middle" font-size="12.5" fill="#351c75">/ hids_wazuh</text>
+  <text x="590" y="500" text-anchor="middle" font-size="13" fill="#351c75">recherches + corrélation NIDS+HIDS</text>
+  <text x="590" y="524" text-anchor="middle" font-size="12.5" fill="#351c75">alertes planifiées</text>
+  <text x="590" y="556" text-anchor="middle" font-size="12" fill="#5b3fa0">web 8000 · reçoit 9997 · API 8089</text>
+
+  <!-- Grafana -->
+  <rect x="420" y="636" width="340" height="86" rx="8" fill="#fff2cc" stroke="#bf9000" stroke-width="1.5"/>
+  <text x="590" y="668" text-anchor="middle" font-size="15" font-weight="bold" fill="#7f6000">Grafana — 192.168.20.40</text>
+  <text x="590" y="692" text-anchor="middle" font-size="13" fill="#7f6000">plugin Infinity · 3 tableaux de bord · 3000</text>
+
+  <!-- Analyste -->
+  <rect x="840" y="600" width="270" height="122" rx="8" fill="#ffffff" stroke="#666" stroke-width="1.5"/>
+  <text x="975" y="650" text-anchor="middle" font-size="15" font-weight="bold" fill="#333">Analyste SOC</text>
+  <text x="975" y="674" text-anchor="middle" font-size="12.5" fill="#555">consulte Splunk</text>
+  <text x="975" y="693" text-anchor="middle" font-size="12.5" fill="#555">et Grafana</text>
+
+  <!-- ===================== Flux ===================== -->
+  <!-- 1 : copie du trafic surveillé -> sonde -->
+  <line x1="225" y1="230" x2="225" y2="364" stroke="#777" stroke-width="2" stroke-dasharray="7,5" marker-end="url(#aGrey)"/>
+  <circle cx="225" cy="283" r="12" fill="#777"/><text x="225" y="288" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">1</text>
+
+  <!-- 2 : agent -> manager -->
+  <line x1="900" y1="208" x2="900" y2="364" stroke="#777" stroke-width="2" stroke-dasharray="7,5" marker-end="url(#aGrey)"/>
+  <circle cx="900" cy="283" r="12" fill="#777"/><text x="900" y="288" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">2</text>
+
+  <!-- réponse active : manager -> cible -->
+  <line x1="1000" y1="364" x2="1000" y2="210" stroke="#e69138" stroke-width="2" stroke-dasharray="4,4" marker-end="url(#aOrange)"/>
+  <text x="1012" y="292" font-size="11.5" fill="#b45f06">réponse</text>
+  <text x="1012" y="306" font-size="11.5" fill="#b45f06">active 300 s</text>
+
+  <!-- 3 : sonde -> splunk -->
+  <line x1="380" y1="440" x2="416" y2="472" stroke="#1c3f94" stroke-width="2.4" marker-end="url(#aBlue)"/>
+  <circle cx="398" cy="449" r="12" fill="#1c3f94"/><text x="398" y="454" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">3</text>
+
+  <!-- 4 : manager -> splunk -->
+  <line x1="800" y1="440" x2="764" y2="472" stroke="#1c3f94" stroke-width="2.4" marker-end="url(#aBlue)"/>
+  <circle cx="782" cy="449" r="12" fill="#1c3f94"/><text x="782" y="454" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">4</text>
+
+  <!-- 5 : grafana -> splunk -->
+  <line x1="590" y1="636" x2="590" y2="594" stroke="#1c3f94" stroke-width="2.4" marker-end="url(#aBlue)"/>
+  <circle cx="590" cy="615" r="12" fill="#1c3f94"/><text x="590" y="620" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">5</text>
+
+  <!-- analyste -> splunk & grafana -->
+  <line x1="840" y1="648" x2="764" y2="560" stroke="#555" stroke-width="1.8" marker-end="url(#aGray2)"/>
+  <line x1="840" y1="684" x2="764" y2="686" stroke="#555" stroke-width="1.8" marker-end="url(#aGray2)"/>
+
+  <!-- ===================== Légende des flux ===================== -->
+  <rect x="70" y="520" width="312" height="214" rx="8" fill="#ffffff" stroke="#9aa4b2" stroke-width="1.3"/>
+  <text x="86" y="546" font-size="14" font-weight="bold" fill="#333">Flux</text>
+  <text x="86" y="572" font-size="12.5" fill="#333"><tspan font-weight="bold">1</tspan>  copie du trafic surveillé (port miroir /</text>
+  <text x="104" y="589" font-size="12.5" fill="#333">promiscuité) vers la sonde</text>
+  <text x="86" y="612" font-size="12.5" fill="#333"><tspan font-weight="bold">2</tspan>  agent Wazuh → manager (1514 / 1515,</text>
+  <text x="104" y="629" font-size="12.5" fill="#333">via 192.168.20.20)</text>
+  <text x="86" y="652" font-size="12.5" fill="#b45f06"><tspan font-weight="bold">↩</tspan>  réponse active firewall-drop 300 s → cible</text>
+  <text x="86" y="675" font-size="12.5" fill="#333"><tspan font-weight="bold">3</tspan>  logs NIDS (_json) → Splunk 9997</text>
+  <text x="86" y="698" font-size="12.5" fill="#333"><tspan font-weight="bold">4</tspan>  alerts.json (_json) → Splunk 9997</text>
+  <text x="86" y="721" font-size="12.5" fill="#333"><tspan font-weight="bold">5</tspan>  Grafana → API REST Splunk 8089 (SPL)</text>
+</svg>

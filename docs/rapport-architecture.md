@@ -46,6 +46,10 @@ flowchart TB
 
 **Légende des flux.** (1) la sonde reçoit une copie du trafic du réseau surveillé sur une interface sans IP ; (2) l'agent Wazuh de la cible joint le manager par le réseau de gestion ; la réponse active revient bloquer l'IP attaquante sur la cible ; (3) et (4) les Universal Forwarders envoient les logs NIDS et les alertes HIDS à Splunk ; (5) Grafana interroge l'API REST de Splunk à l'affichage. L'analyste consulte Splunk et Grafana.
 
+> Version image (pour un rapport bureautique) : [`architecture-globale.svg`](architecture-globale.svg) — vectoriel, s'ouvre dans un navigateur et s'insère dans Word/LibreOffice/PDF. Conversion en PNG si besoin : `rsvg-convert -w 2000 docs/architecture-globale.svg -o architecture.png` (ou avec Inkscape).
+
+![Schéma global du SOC](architecture-globale.svg)
+
 ## 3. Zones et plan d'adressage
 
 | Zone | Réseau | Rôle |
