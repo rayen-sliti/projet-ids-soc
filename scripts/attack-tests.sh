@@ -11,8 +11,8 @@
 #   Tests TP1 : icmp scan bruteforce web tools ftp telnet dns
 #   Test TP2  : compromission (brute force SSH puis connexion réussie)
 #   Défaut    : tous les tests
-#   Ex.   : sudo ./attack-tests.sh 192.168.10.20
-#           sudo ./attack-tests.sh 192.168.10.20 scan web
+#   Ex.   : sudo ./attack-tests.sh 192.168.10.30
+#           sudo ./attack-tests.sh 192.168.10.30 scan web
 #
 # Variables : WEB_PORT (80), SSH_USER (root), DNS_SERVER (cible)
 #             SSH_TEST_USER / SSH_TEST_PASS : compte de TEST existant sur la

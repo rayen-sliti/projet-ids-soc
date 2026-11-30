@@ -1,7 +1,8 @@
 # =============================================================================
 # Pile de visualisation TP1 NIDS : Alloy -> Loki -> Grafana
 #
-#   Alloy   : lit /var/log/suricata/eve.json et /opt/zeek/logs/current/*.log
+#   Alloy   : lit eve.json (Suricata), /opt/zeek/logs/current/*.log (Zeek)
+#             et /var/ossec/logs/alerts/alerts.json (Wazuh, TP2)
 #   Loki    : stocke les logs (rétention 30 jours)
 #   Grafana : http://<capteur>:3000 - datasource et dashboard provisionnés
 #
@@ -37,6 +38,11 @@ services:
       # de la distribution (ex. /var/log/zeek)
       - ${SURICATA_LOG_DIR:-/var/log/suricata}:/var/log/suricata:ro
       - ${ZEEK_LOG_DIR:-/opt/zeek/logs}:/opt/zeek/logs:ro
+      # TP2 : alertes Wazuh (si le manager est sur cette machine)
+      - ${WAZUH_ALERTS_DIR:-/var/ossec/logs/alerts}:/var/ossec/logs/alerts:ro
+    # root dans le conteneur : nécessaire pour lire /var/ossec/logs/alerts
+    # (750 wazuh:wazuh) et les logs Suricata ; montages en lecture seule.
+    user: "0:0"
     ports:
       - "127.0.0.1:12345:12345"
     depends_on:

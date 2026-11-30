@@ -1,7 +1,7 @@
 // =============================================================================
-// Grafana Alloy - collecte des logs Suricata et Zeek vers Loki
+// Grafana Alloy - collecte des logs Suricata, Zeek (TP1) et Wazuh (TP2) vers Loki
 // Labels créés (faible cardinalité) :
-//   job        = suricata | zeek
+//   job        = suricata | zeek | wazuh
 //   event_type = alert, http, dns, flow... (Suricata)
 //   log_type   = conn, dns, http, notice... (Zeek, d'après le nom du fichier)
 // Les autres champs (src_ip, signature...) sont extraits à la requête avec
@@ -89,6 +89,43 @@ loki.process "zeek" {
   stage.timestamp {
     source = "ts"
     format = "Unix"
+  }
+
+  stage.label_drop {
+    values = ["filename"]
+  }
+
+  forward_to = [loki.write.local.receiver]
+}
+
+// --- Wazuh alerts.json (TP2) ------------------------------------------------
+// Sur le manager Wazuh. Label ajouté : job = wazuh. Les champs (rule.level,
+// data.srcip, agent.name...) sont extraits à la requête avec « | json ».
+// Si le manager est une autre machine, y lancer un Alloy avec ce bloc et un
+// loki.write pointant vers http://<capteur>:3100 (exposer alors le port 3100).
+local.file_match "wazuh" {
+  path_targets = [{
+    "__path__" = "/var/ossec/logs/alerts/alerts.json",
+    "job"      = "wazuh",
+  }]
+}
+
+loki.source.file "wazuh" {
+  targets    = local.file_match.wazuh.targets
+  forward_to = [loki.process.wazuh.receiver]
+}
+
+loki.process "wazuh" {
+  stage.json {
+    expressions = {
+      timestamp = "timestamp",
+    }
+  }
+
+  // Ex. 2026-11-30T13:09:00.123+0000 (fraction de seconde acceptée)
+  stage.timestamp {
+    source = "timestamp"
+    format = "2006-01-02T15:04:05-0700"
   }
 
   stage.label_drop {
