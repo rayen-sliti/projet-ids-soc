@@ -1,0 +1,251 @@
+%YAML 1.1
+---
+# =============================================================================
+# Suricata - configuration TP1 NIDS
+# Réseau surveillé : 192.168.10.0/24 - interface de capture : eth0
+#
+# Installation des fichiers :
+#   sudo cp suricata/suricata.yaml /etc/suricata/suricata.yaml
+#   sudo mkdir -p /etc/suricata/rules
+#   sudo cp suricata/rules/local.rules /etc/suricata/rules/local.rules
+# Test de la configuration :
+#   sudo suricata -T -c /etc/suricata/suricata.yaml -v
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# 1. Variables réseau
+# -----------------------------------------------------------------------------
+vars:
+  address-groups:
+    HOME_NET: "[192.168.10.0/24]"
+    EXTERNAL_NET: "!$HOME_NET"
+
+    HTTP_SERVERS: "$HOME_NET"
+    SMTP_SERVERS: "$HOME_NET"
+    SQL_SERVERS: "$HOME_NET"
+    DNS_SERVERS: "$HOME_NET"
+    TELNET_SERVERS: "$HOME_NET"
+    AIM_SERVERS: "$EXTERNAL_NET"
+    DC_SERVERS: "$HOME_NET"
+    DNP3_SERVER: "$HOME_NET"
+    DNP3_CLIENT: "$HOME_NET"
+    MODBUS_CLIENT: "$HOME_NET"
+    MODBUS_SERVER: "$HOME_NET"
+    ENIP_CLIENT: "$HOME_NET"
+    ENIP_SERVER: "$HOME_NET"
+
+  port-groups:
+    HTTP_PORTS: "[80,8080,8000,8888]"
+    SHELLCODE_PORTS: "!80"
+    ORACLE_PORTS: 1521
+    SSH_PORTS: 22
+    DNP3_PORTS: 20000
+    MODBUS_PORTS: 502
+    FILE_DATA_PORTS: "[$HTTP_PORTS,110,143]"
+    FTP_PORTS: 21
+    GENEVE_PORTS: 6081
+    VXLAN_PORTS: 4789
+    TEREDO_PORTS: 3544
+
+# -----------------------------------------------------------------------------
+# 2. Journalisation et sorties
+# -----------------------------------------------------------------------------
+default-log-dir: /var/log/suricata/
+
+stats:
+  enabled: yes
+  interval: 30
+
+outputs:
+  # Alertes lisibles, une ligne par alerte
+  - fast:
+      enabled: yes
+      filename: fast.log
+      append: yes
+
+  # Journal JSON principal (ingéré par Splunk / Grafana)
+  - eve-log:
+      enabled: yes
+      filetype: regular
+      filename: eve.json
+      community-id: yes
+      community-id-seed: 0
+      types:
+        - alert:
+            payload: yes
+            payload-printable: yes
+            packet: yes
+            metadata: yes
+            http-body-printable: yes
+            tagged-packets: yes
+        - anomaly:
+            enabled: yes
+        - http:
+            extended: yes
+        - dns:
+            version: 2
+        - tls:
+            extended: yes
+        - files:
+            force-magic: no
+        - ssh
+        - ftp
+        - smtp
+        - flow
+        - stats:
+            totals: yes
+            threads: no
+            deltas: no
+
+  - stats:
+      enabled: yes
+      filename: stats.log
+      append: yes
+      totals: yes
+      threads: no
+
+logging:
+  default-log-level: notice
+  outputs:
+    - console:
+        enabled: yes
+    - file:
+        enabled: yes
+        level: info
+        filename: suricata.log
+
+# -----------------------------------------------------------------------------
+# 3. Capture : AF_PACKET sur eth0
+# -----------------------------------------------------------------------------
+af-packet:
+  - interface: eth0
+    cluster-id: 99
+    cluster-type: cluster_flow
+    defrag: yes
+    use-mmap: yes
+    tpacket-v3: yes
+    checksum-checks: auto
+  # Valeurs par défaut pour toute autre interface
+  - interface: default
+
+pcap:
+  - interface: eth0
+  - interface: default
+
+pcap-file:
+  checksum-checks: auto
+
+# -----------------------------------------------------------------------------
+# 4. Protocoles applicatifs
+# -----------------------------------------------------------------------------
+app-layer:
+  protocols:
+    http:
+      enabled: yes
+      libhtp:
+        default-config:
+          personality: IDS
+          request-body-limit: 100kb
+          response-body-limit: 100kb
+    tls:
+      enabled: yes
+      detection-ports:
+        dp: 443
+    ssh:
+      enabled: yes
+    ftp:
+      enabled: yes
+    smtp:
+      enabled: yes
+    dns:
+      tcp:
+        enabled: yes
+        detection-ports:
+          dp: 53
+      udp:
+        enabled: yes
+        detection-ports:
+          dp: 53
+    smb:
+      enabled: yes
+      detection-ports:
+        dp: 139, 445
+    telnet:
+      enabled: yes
+    dhcp:
+      enabled: yes
+    snmp:
+      enabled: yes
+    rdp:
+      enabled: yes
+    modbus:
+      enabled: no
+    dnp3:
+      enabled: no
+    enip:
+      enabled: no
+
+# -----------------------------------------------------------------------------
+# 5. Règles
+# -----------------------------------------------------------------------------
+# suricata.rules : règles ET Open téléchargées par « sudo suricata-update »
+# local.rules    : règles personnalisées du TP (suricata/rules/local.rules)
+default-rule-path: /var/lib/suricata/rules
+
+rule-files:
+  - suricata.rules
+  - /etc/suricata/rules/local.rules
+
+classification-file: /etc/suricata/classification.config
+reference-config-file: /etc/suricata/reference.config
+# threshold-file: /etc/suricata/threshold.config
+
+# -----------------------------------------------------------------------------
+# 6. Moteur de détection et performances (adapté à une VM de TP)
+# -----------------------------------------------------------------------------
+detect:
+  profile: medium
+  custom-values:
+    toclient-groups: 3
+    toserver-groups: 25
+  sgh-mpm-context: auto
+  inspection-recursion-limit: 3000
+
+mpm-algo: auto
+spm-algo: auto
+
+threading:
+  set-cpu-affinity: no
+  detect-thread-ratio: 1.0
+
+flow:
+  memcap: 128mb
+  hash-size: 65536
+  prealloc: 10000
+  emergency-recovery: 30
+
+stream:
+  memcap: 64mb
+  checksum-validation: yes
+  inline: auto
+  reassembly:
+    memcap: 256mb
+    depth: 1mb
+    toserver-chunk-size: 2560
+    toclient-chunk-size: 2560
+    randomize-chunk-size: yes
+
+defrag:
+  memcap: 32mb
+  hash-size: 65536
+  trackers: 65535
+  max-frags: 65535
+  prealloc: yes
+  timeout: 60
+
+host-mode: auto
+
+# Décommenter si un utilisateur système « suricata » existe :
+# run-as:
+#   user: suricata
+#   group: suricata
