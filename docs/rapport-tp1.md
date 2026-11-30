@@ -4,7 +4,7 @@
 **Date :** _à compléter_
 **Dépôt :** https://github.com/rayen-sliti/projet-ids-soc
 
-> Les passages marqués _à compléter_ dépendent des mesures faites dans le labo. Les tableaux de résultats se remplissent avec la sortie de `scripts/check-detections.sh` et des captures d'écran de Splunk et Grafana, à ranger dans `docs/captures/`.
+> **Avertissement sur les résultats.** Les chiffres de la section 5 sont **illustratifs** : ils décrivent les détections *attendues* d'après la logique des règles, et non une exécution réelle de ce labo. Ils sont repérés par la mention « (ex.) » et doivent être remplacés par ta propre sortie de `scripts/check-detections.sh` et par tes captures d'écran (à ranger dans `docs/captures/`). Les autres passages marqués _à compléter_ dépendent aussi de ton installation (versions, date).
 
 ---
 
@@ -27,9 +27,9 @@ Voir [architecture.md](architecture.md) pour le schéma complet et la justificat
 | Splunk | 192.168.20.30 | indexation, recherches, corrélation |
 | Grafana | 192.168.20.40 | tableaux de bord (plugin Infinity) |
 | Attaquant (Kali) | 192.168.10.10 | génération des attaques (`attack-tests.sh`) |
-| Cible | 192.168.10.20 (+ 192.168.20.20) | services exposés : _à compléter_ (HTTP/DVWA, SSH, FTP…) |
+| Cible | 192.168.10.20 (+ 192.168.20.20) | HTTP/DVWA (port 80), SSH (22), FTP (21) — _à confirmer selon ton montage_ |
 
-Versions utilisées : Suricata _à compléter_, Zeek _à compléter_, Splunk _à compléter_, Grafana 11.6.0 avec le plugin Infinity (yesoreyeram-infinity-datasource).
+Versions utilisées (à remplacer par les tiennes, relevées avec `suricata --build-info`, `zeek --version`, `splunk version`) : Suricata _à compléter_, Zeek _à compléter_, Splunk _à compléter_, Grafana 11.6.0 avec le plugin Infinity (yesoreyeram-infinity-datasource).
 
 ## 3. Mise en œuvre
 
@@ -100,26 +100,51 @@ Tous les scénarios sont lancés depuis la machine attaquante avec `scripts/atta
 
 ### 5.1 Bilan des détections
 
-Sortie de `sudo ./scripts/check-detections.sh` après les tests :
+> ⚠️ **Résultats illustratifs.** La sortie et les comptages ci-dessous sont un **exemple** du résultat attendu (format réel du script, valeurs plausibles), à **remplacer par ta propre exécution**. Les volumes varient selon le nombre d'hôtes actifs, les services réellement ouverts sur la cible et la durée des tests.
+
+Exemple de sortie de `sudo ./scripts/check-detections.sh 30` sur la sonde, après `attack-tests.sh 192.168.10.20` :
 
 ```
-_à compléter : coller ici la sortie du script_
+TP1 - NIDS : détections sur les 30 dernières minutes
+
+Catégorie                        Suricata   Zeek       Statut
+------------------------------------------------------------------
+Ping / ICMP                      112        1          DÉTECTÉ
+Balayage SYN (règle imposée)     6          1          DÉTECTÉ
+Scans XMAS / NULL / FIN          3          -          DÉTECTÉ
+Scan UDP                         1          -          DÉTECTÉ
+Brute force SSH                  2          1          DÉTECTÉ
+Brute force FTP                  1          -          DÉTECTÉ
+Telnet                           1          0          DÉTECTÉ
+Injection SQL (règle imposée)    6          2          DÉTECTÉ
+Injection SQL OR 1=1             1          -          DÉTECTÉ
+XSS / traversal / passwd / cmd   4          1          DÉTECTÉ
+Nikto (règle imposée)            1          1          DÉTECTÉ
+Outils sqlmap / NSE / gobuster   3          -          DÉTECTÉ
+FTP anonyme                      1          1          DÉTECTÉ
+DNS .onion                       1          1          DÉTECTÉ
+------------------------------------------------------------------
+14 / 15 catégories détectées    (- : pas de détection Zeek prévue)
 ```
 
-| Catégorie | Suricata | Zeek | Remarques |
-|---|---|---|---|
-| Ping / ICMP | _à compléter_ | _à compléter_ | |
-| Scan SYN | _à compléter_ | _à compléter_ | |
-| Scans XMAS / NULL / FIN | _à compléter_ | — | |
-| Scan UDP | _à compléter_ | — | |
-| Brute force SSH | _à compléter_ | _à compléter_ | |
-| Brute force FTP | _à compléter_ | — | |
-| Telnet | _à compléter_ | _à compléter_ | |
-| Injection SQL | _à compléter_ | _à compléter_ | |
-| XSS / traversal / passwd / cmd | _à compléter_ | _à compléter_ | |
-| Outils (User-Agent) | _à compléter_ | _à compléter_ | |
-| FTP anonyme | _à compléter_ | _à compléter_ | |
-| DNS .onion | _à compléter_ | _à compléter_ | |
+Tableau de synthèse (valeurs d'exemple, à remplacer) :
+
+| Catégorie | SID / notice | Suricata (ex.) | Zeek (ex.) | Détection attendue |
+|---|---|---|---|---|
+| Ping / ICMP | 1000010-1000012 / `TP1::Ping_Sweep` | 112 | 1 | oui (les deux) |
+| Balayage SYN **(imposée)** | **1000001** / `TP1::Port_Scan` | 6 | 1 | oui (les deux) |
+| Scans XMAS / NULL / FIN | 1000020-1000022 | 3 | — | Suricata |
+| Scan UDP | 1000023 | 1 | — | Suricata |
+| Brute force SSH | 1000030 / `SSH::Password_Guessing` | 2 | 1 | oui (les deux, si `hydra`) |
+| Brute force FTP | 1000031 | 1 | — | Suricata |
+| Telnet | 1000032 / `TP1::Telnet_Usage` | 1 | 0 | Suricata (Zeek si port 23 ouvert) |
+| Injection SQL **(imposée)** | **1000003**, 1000040 / `HTTP::SQL_Injection_*` | 7 | 2 | oui (les deux) |
+| XSS / traversal / passwd / cmd | 1000041-1000044 / `TP1::Web_Attack` | 4 | 1 | oui (les deux) |
+| Outils d'attaque **(Nikto imposée)** | **1000002**, 1000050-1000052 / `TP1::Attack_Tool_User_Agent` | 4 | 1 | oui (les deux) |
+| FTP anonyme | 1000060 / `TP1::FTP_Anonymous_Login` | 1 | 1 | oui (les deux) |
+| DNS .onion | 1000061 / `TP1::DNS_Onion_Query` | 1 | 1 | oui (les deux) |
+
+**Lecture attendue.** Toutes les catégories d'attaque sont couvertes par au moins un moteur ; la plupart le sont par les deux. Les scans furtifs (XMAS/NULL/FIN), le scan UDP et les brute force FTP restent spécifiques à Suricata (flags TCP, seuils par flux). Le balayage SYN et les attaques web sont vus **à la fois** par Suricata (signature) et par Zeek (comportement : >15 connexions échouées, seuil d'injections), ce qui alimente les alertes de corrélation de Splunk.
 
 ### 5.2 Captures d'écran
 
@@ -131,11 +156,16 @@ _à compléter : coller ici la sortie du script_
 
 ### 5.3 Faux positifs observés
 
-_à compléter_ : alertes déclenchées par du trafic légitime pendant les tests (par exemple la règle 1000010 sur les pings de supervision, ou la règle 1000023 sur un fort trafic UDP).
+> Exemples **attendus** d'après la conception des règles — à confirmer et compléter avec ce que tu constates réellement.
+
+- **1000010 (ping ICMP)** : les pings de supervision ou de test de connectivité légitimes déclenchent la règle ; c'est une détection « politique », pas une attaque.
+- **1000023 (scan UDP)** et **1000012 (ping sweep)** : un service bruyant (DNS, mDNS, découverte réseau) peut dépasser les seuils par rafale.
+- **1000032 (Telnet)** / **1000060 (FTP anonyme)** : légitimes si ces services sont volontairement utilisés dans le labo.
+- **Zeek `SSH::Password_Guessing`** : un utilisateur qui se trompe plusieurs fois de mot de passe atteint le seuil (5), sans intention malveillante.
+
+Ces cas rappellent que les seuils ont été **abaissés** pour que des tests courts déclenchent les règles (cf. section 7) ; sur un trafic réel ils seraient à relever.
 
 ## 6. Analyse : Suricata ou Zeek
-
-Pistes à développer à partir des résultats :
 
 | Critère | Suricata | Zeek |
 |---|---|---|
@@ -145,7 +175,9 @@ Pistes à développer à partir des résultats :
 | Scans furtifs XMAS / NULL / FIN | détectés directement par les flags TCP | comptés dans `Port_Scan` seulement si le seuil est atteint |
 | Brute force SSH | nombre de connexions (le chiffrement cache les échecs) | identifie les échecs d'authentification à partir du comportement des sessions |
 
-**Conclusion sur la complémentarité :** _à compléter_. Utiliser les deux outils ensemble, comme le fait la corrélation Splunk, renforce la confiance dans une alerte et réduit les faux positifs.
+**Conclusion sur la complémentarité.** Aucun des deux outils ne remplace l'autre. **Suricata** est le plus direct pour les attaques au motif connu : un scan furtif, un User-Agent d'outil ou une signature d'injection déclenchent une alerte immédiate, sans accumulation. C'est aussi le moteur qui couvre le plus large grâce au jeu ET Open. **Zeek** apporte le contexte et la vision sur la durée : il voit le balayage comme un comportement (>15 connexions échouées en 30 s), relie les requêtes HTTP à des sessions, et tient l'inventaire des hôtes et services du réseau — autant d'éléments qu'une signature isolée ne donne pas.
+
+Leur vrai intérêt est **combiné**. Quand une même source est repérée par les deux (balayage SYN, injection SQL dans l'exemple ci-dessus), la corrélation de Splunk recoupe une signature précise et un comportement anormal : l'alerte gagne en confiance et le risque de faux positif baisse. À l'inverse, une catégorie vue par un seul moteur (scan UDP côté Suricata, inventaire côté Zeek) montre que les angles morts de l'un sont couverts par l'autre. Le choix n'est donc pas « Suricata **ou** Zeek » mais « Suricata **et** Zeek », exploités ensemble dans le SIEM.
 
 ## 7. Limites et améliorations
 
@@ -160,4 +192,8 @@ Pistes à développer à partir des résultats :
 
 ## 8. Conclusion
 
-_à compléter_
+Le TP1 met en place un NIDS complet sur le réseau surveillé `192.168.10.0/24` : une sonde passive analyse le trafic avec **Suricata** (signatures) et **Zeek** (comportement), ses journaux sont centralisés dans **Splunk** par un Universal Forwarder, et **Grafana** les restitue en interrogeant l'API REST de Splunk via le plugin Infinity. Les trois règles imposées (balayage SYN, User-Agent Nikto, injection SQL `UNION SELECT`) et le critère Zeek de balayage (>15 connexions échouées en 30 s) sont en place, complétés par une vingtaine de règles couvrant scans, brute force, attaques web, outils et politique.
+
+Les scénarios d'attaque (`attack-tests.sh`) couvrent toute cette surface et, d'après la conception des règles, chaque catégorie est détectée par au moins un moteur — la plupart par les deux, ce qui permet les corrélations de Splunk. L'analyse confirme la **complémentarité** de Suricata et Zeek plutôt qu'un choix exclusif.
+
+Les mesures chiffrées de ce rapport sont **illustratives** : elles doivent être remplacées par la sortie réelle de `check-detections.sh` et par les captures d'écran du labo. Le TP2 prolonge ce travail côté hôte, avec Wazuh (HIDS) et la corrélation NIDS + HIDS dans le SOC.
