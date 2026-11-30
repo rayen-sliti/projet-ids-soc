@@ -1,0 +1,188 @@
+<form version="1.1" theme="dark">
+  <label>TP1 NIDS - Vue d'ensemble</label>
+  <description>Alertes Suricata et notices Zeek sur le réseau 192.168.10.0/24</description>
+
+  <fieldset submitButton="false" autoRun="true">
+    <input type="time" token="periode">
+      <label>Période</label>
+      <default>
+        <earliest>-24h@h</earliest>
+        <latest>now</latest>
+      </default>
+    </input>
+  </fieldset>
+
+  <!-- Indicateurs -->
+  <row>
+    <panel>
+      <title>Alertes Suricata</title>
+      <single>
+        <search>
+          <query>index=suricata sourcetype=suricata:eve event_type=alert | stats count</query>
+          <earliest>$periode.earliest$</earliest>
+          <latest>$periode.latest$</latest>
+        </search>
+        <option name="drilldown">none</option>
+      </single>
+    </panel>
+    <panel>
+      <title>Alertes haute sévérité (1-2)</title>
+      <single>
+        <search>
+          <query>index=suricata sourcetype=suricata:eve event_type=alert severity&lt;=2 | stats count</query>
+          <earliest>$periode.earliest$</earliest>
+          <latest>$periode.latest$</latest>
+        </search>
+        <option name="rangeColors">["0x53a051","0xdc4e41"]</option>
+        <option name="rangeValues">[0]</option>
+        <option name="useColors">1</option>
+        <option name="drilldown">none</option>
+      </single>
+    </panel>
+    <panel>
+      <title>Notices Zeek</title>
+      <single>
+        <search>
+          <query>index=zeek sourcetype=zeek:notice | stats count</query>
+          <earliest>$periode.earliest$</earliest>
+          <latest>$periode.latest$</latest>
+        </search>
+        <option name="drilldown">none</option>
+      </single>
+    </panel>
+    <panel>
+      <title>Sources attaquantes distinctes</title>
+      <single>
+        <search>
+          <query>(index=suricata sourcetype=suricata:eve event_type=alert) OR (index=zeek sourcetype=zeek:notice) | eval attaquant=coalesce(src, src_ip) | stats dc(attaquant)</query>
+          <earliest>$periode.earliest$</earliest>
+          <latest>$periode.latest$</latest>
+        </search>
+        <option name="drilldown">none</option>
+      </single>
+    </panel>
+  </row>
+
+  <!-- Évolution des alertes -->
+  <row>
+    <panel>
+      <title>Alertes Suricata dans le temps, par sévérité</title>
+      <chart>
+        <search>
+          <query>index=suricata sourcetype=suricata:eve event_type=alert | eval severite="Sévérité ".severity | timechart count BY severite</query>
+          <earliest>$periode.earliest$</earliest>
+          <latest>$periode.latest$</latest>
+        </search>
+        <option name="charting.chart">column</option>
+        <option name="charting.chart.stackMode">stacked</option>
+        <option name="charting.axisTitleX.visibility">collapsed</option>
+      </chart>
+    </panel>
+  </row>
+
+  <!-- Tops -->
+  <row>
+    <panel>
+      <title>Top 10 signatures Suricata</title>
+      <chart>
+        <search>
+          <query>index=suricata sourcetype=suricata:eve event_type=alert | top limit=10 signature showperc=false</query>
+          <earliest>$periode.earliest$</earliest>
+          <latest>$periode.latest$</latest>
+        </search>
+        <option name="charting.chart">bar</option>
+        <option name="charting.legend.placement">none</option>
+      </chart>
+    </panel>
+    <panel>
+      <title>Notices Zeek par type</title>
+      <chart>
+        <search>
+          <query>index=zeek sourcetype=zeek:notice | stats count BY note | sort - count</query>
+          <earliest>$periode.earliest$</earliest>
+          <latest>$periode.latest$</latest>
+        </search>
+        <option name="charting.chart">pie</option>
+      </chart>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <title>Comparaison des détections Suricata / Zeek</title>
+      <chart>
+        <search ref="TP1 - Comparaison des détections Suricata et Zeek">
+          <earliest>$periode.earliest$</earliest>
+          <latest>$periode.latest$</latest>
+        </search>
+        <option name="charting.chart">column</option>
+      </chart>
+    </panel>
+    <panel>
+      <title>Top 10 sources attaquantes</title>
+      <table>
+        <search ref="TP1 - Top 10 sources attaquantes">
+          <earliest>$periode.earliest$</earliest>
+          <latest>$periode.latest$</latest>
+        </search>
+        <option name="drilldown">none</option>
+      </table>
+    </panel>
+  </row>
+
+  <!-- Trafic observé par Zeek -->
+  <row>
+    <panel>
+      <title>Trafic par service (Zeek conn.log)</title>
+      <chart>
+        <search>
+          <query>index=zeek sourcetype=zeek:conn | eval service=coalesce(service, proto." ".dest_port) | top limit=10 service showperc=false</query>
+          <earliest>$periode.earliest$</earliest>
+          <latest>$periode.latest$</latest>
+        </search>
+        <option name="charting.chart">pie</option>
+      </chart>
+    </panel>
+    <panel>
+      <title>Hôtes du réseau découverts (Zeek known_hosts)</title>
+      <table>
+        <search>
+          <query>index=zeek sourcetype=zeek:known_hosts | stats earliest(_time) AS premiere_vue BY host_ip | convert ctime(premiere_vue) | sort host_ip</query>
+          <earliest>$periode.earliest$</earliest>
+          <latest>$periode.latest$</latest>
+        </search>
+        <option name="drilldown">none</option>
+      </table>
+    </panel>
+  </row>
+
+  <!-- Détail -->
+  <row>
+    <panel>
+      <title>Dernières alertes Suricata</title>
+      <table>
+        <search>
+          <query>index=suricata sourcetype=suricata:eve event_type=alert | table _time src_ip dest_ip dest_port proto signature severity | head 50</query>
+          <earliest>$periode.earliest$</earliest>
+          <latest>$periode.latest$</latest>
+        </search>
+        <option name="count">10</option>
+        <option name="drilldown">none</option>
+      </table>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>Dernières notices Zeek</title>
+      <table>
+        <search>
+          <query>index=zeek sourcetype=zeek:notice | table _time note msg src sub | head 50</query>
+          <earliest>$periode.earliest$</earliest>
+          <latest>$periode.latest$</latest>
+        </search>
+        <option name="count">10</option>
+        <option name="drilldown">none</option>
+      </table>
+    </panel>
+  </row>
+</form>

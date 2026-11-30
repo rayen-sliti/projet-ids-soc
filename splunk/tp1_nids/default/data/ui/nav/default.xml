@@ -1,0 +1,10 @@
+<nav search_view="search" color="#1a5276">
+  <view name="tp1_overview" default="true" />
+  <view name="search" />
+  <collection label="Rapports TP1">
+    <saved source="unclassified" match="TP1" />
+  </collection>
+  <view name="reports" />
+  <view name="alerts" />
+  <view name="dashboards" />
+</nav>
