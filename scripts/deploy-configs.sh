@@ -2,12 +2,16 @@
 # =============================================================================
 # deploy-configs.sh - déploie les configurations du dépôt (TP1 et TP2)
 #
-# Usage : sudo ./deploy-configs.sh [suricata] [zeek] [splunk] [grafana] [wazuh]
+# Usage : sudo ./deploy-configs.sh [composant ...]
+#   Composants : suricata zeek splunk grafana wazuh forwarder-nids forwarder-wazuh
 #   Sans argument : tous les composants installés sur cette machine (les
 #   absents sont ignorés). Avec arguments : un composant absent est une erreur.
 #
-#   splunk : applications tp1_nids et tp2_hids
-#   wazuh  : manager Wazuh (ossec.conf, local_rules.xml, agent.conf du groupe default)
+#   splunk          : applications tp1_nids et tp2_hids (indexeur 192.168.20.30)
+#   grafana         : pile Grafana + plugin Infinity (Docker, 192.168.20.40)
+#   wazuh           : manager Wazuh (ossec.conf, local_rules.xml, agent.conf)
+#   forwarder-nids  : Universal Forwarder de la sonde (eve.json + logs Zeek)
+#   forwarder-wazuh : Universal Forwarder du manager (alerts.json)
 #
 # Les fichiers système remplacés sont sauvegardés en <fichier>.bak.<date>.
 # Chaque configuration est testée avant le redémarrage du service.
@@ -136,10 +140,6 @@ deploy_wazuh() {
   chown wazuh:wazuh "$ossec/etc/shared/default/agent.conf"
   chmod 660 "$ossec/etc/ossec.conf" "$ossec/etc/rules/local_rules.xml" "$ossec/etc/shared/default/agent.conf"
 
-  if ! grep -q '<indexer>' "$ossec/etc/ossec.conf" || [[ ! -f /etc/filebeat/certs/root-ca.pem ]]; then
-    warn "  Pas d'indexer Wazuh détecté : passer <vulnerability-detection> et <indexer> à <enabled>no</enabled>"
-  fi
-
   info "  Test de la configuration et des règles"
   "$ossec/bin/wazuh-analysisd" -t || die "Configuration ou règles Wazuh invalides"
   "$ossec/bin/verify-agent-conf" || die "agent.conf invalide"
@@ -147,21 +147,36 @@ deploy_wazuh() {
   ok "Wazuh manager redémarré - agent.conf poussé aux agents du groupe default"
 }
 
+deploy_forwarder() {
+  local name="$1" src="$REPO/splunk/forwarder/$2" home="${SPLUNKFORWARDER_HOME:-/opt/splunkforwarder}"
+  info "Universal Forwarder ($name)"
+  [[ -x "$home/bin/splunk" ]] || { missing "Universal Forwarder absent de $home"; return 0; }
+  [[ -d "$src" ]] || { missing "Configuration $src absente"; return 0; }
+  local owner; owner="$(stat -c %U "$home")"
+  for f in "$src"/*.conf; do install_file "$f" "$home/etc/system/local/$(basename "$f")"; done
+  chown -R "$owner": "$home/etc/system/local"
+  "$home/bin/splunk" restart
+  "$home/bin/splunk" list forward-server 2>/dev/null || warn "  vérifier le serveur de destination (192.168.20.30:9997)"
+  ok "Universal Forwarder $name redémarré"
+}
+
 COMPONENTS=("$@")
 if [[ ${#COMPONENTS[@]} -gt 0 ]]; then
   EXPLICIT=1
 else
-  COMPONENTS=(suricata zeek wazuh splunk grafana)
+  COMPONENTS=(suricata zeek wazuh splunk grafana forwarder-nids forwarder-wazuh)
 fi
 
 for c in "${COMPONENTS[@]}"; do
   case "$c" in
-    suricata) deploy_suricata ;;
-    zeek)     deploy_zeek ;;
-    splunk)   deploy_splunk ;;
-    grafana)  deploy_grafana ;;
-    wazuh)    deploy_wazuh ;;
-    *) die "Composant inconnu : $c (suricata, zeek, splunk, grafana, wazuh)" ;;
+    suricata)        deploy_suricata ;;
+    zeek)            deploy_zeek ;;
+    splunk)          deploy_splunk ;;
+    grafana)         deploy_grafana ;;
+    wazuh)           deploy_wazuh ;;
+    forwarder-nids)  deploy_forwarder "sonde NIDS" sonde-nids ;;
+    forwarder-wazuh) deploy_forwarder "manager Wazuh" wazuh-manager ;;
+    *) die "Composant inconnu : $c (suricata, zeek, splunk, grafana, wazuh, forwarder-nids, forwarder-wazuh)" ;;
   esac
 done
 

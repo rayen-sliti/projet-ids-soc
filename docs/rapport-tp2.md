@@ -21,12 +21,12 @@ Voir [architecture.md](architecture.md), partie TP2, pour le schéma et les choi
 
 | Machine | Adresse IP | Rôle |
 |---|---|---|
-| Manager Wazuh | _à compléter_ | manager (et indexer / dashboard si all-in-one) |
-| Capteur NIDS | _à compléter_ | Suricata, Zeek (TP1) |
-| Splunk | _à compléter_ | apps `tp1_nids` et `tp2_hids` |
-| Hôte surveillé 1 | _à compléter_ | agent Wazuh, services : _à compléter_ |
-| Hôte surveillé 2 | _à compléter_ | agent Wazuh, services : _à compléter_ |
-| Attaquant | _à compléter_ | `attack-tests.sh` |
+| Manager Wazuh | 192.168.20.10 | manager seul (sans indexer ni dashboard) + Universal Forwarder |
+| Sonde NIDS | capture sans IP + 192.168.20.11 | Suricata, Zeek (TP1) |
+| Splunk | 192.168.20.30 | apps `tp1_nids` et `tp2_hids` |
+| Grafana | 192.168.20.40 | tableaux de bord (plugin Infinity) |
+| Serveur cible | 192.168.10.20 (+ 192.168.20.20) | agent Wazuh, services : web (DVWA), SSH, FTP |
+| Attaquant (Kali) | 192.168.10.10 | `attack-tests.sh` |
 
 Version de Wazuh : manager _à compléter_, agents _à compléter_.
 
@@ -37,15 +37,15 @@ La procédure détaillée est dans [installation.md](installation.md), partie TP
 ### 3.1 Manager Wazuh (`wazuh/ossec.conf`)
 - Alertes au format JSON (`alerts.json`), à partir du niveau 3.
 - Communication avec les agents sur 1514/tcp, enrôlement sur 1515/tcp.
-- Détection de vulnérabilités, avec l'indexer de l'installation all-in-one.
-- **Réponse active** : `firewall-drop` pendant 10 minutes, sur l'hôte attaqué, pour les règles 5763, 100201 et 100202.
+- Manager seul : détection de vulnérabilités et indexer **désactivés** (non déployés dans cette architecture).
+- **Réponse active** : `firewall-drop` pendant **300 s**, sur l'hôte attaqué, pour les règles 5763 et 100103.
 
 ### 3.2 Agents (`wazuh/shared/default/agent.conf`)
 Configuration centralisée, poussée automatiquement par le manager.
 
 | Fonction | Linux | Windows |
 |---|---|---|
-| Intégrité des fichiers, en temps réel | comptes et droits (`passwd`, `shadow`, `sudoers`), `sshd_config`, cron, `.ssh`, `/var/www` | `hosts`, dossier de démarrage, `wwwroot`, clés de registre Run et Services |
+| Intégrité des fichiers, temps réel + `report_changes` | tout `/etc` et tout `/var/www/html` ; `/root/.ssh`, crontabs | `hosts`, dossier de démarrage, `wwwroot`, clés de registre Run et Services |
 | Journaux | `auth.log`, `syslog`, `dpkg.log`, Apache, Nginx | Security (filtré), System, Sysmon, PowerShell, Defender |
 | Autres | rootkits, inventaire, audit CIS, ports en écoute, dernières connexions | — |
 
@@ -53,41 +53,37 @@ Configuration centralisée, poussée automatiquement par le manager.
 
 | ID | Niveau | Détection | Règle parente | MITRE |
 |---|---|---|---|---|
-| 100201 | 12 | Brute force SSH depuis le labo | 5712, 5763 | T1110.001 |
-| 100202 | 14 | Connexion réussie après brute force | 40112 | T1110, T1078 |
-| 100203 | 12 | Brute force Windows | 60204 | T1110 |
-| 100210 | 10 | Nouvel utilisateur | 5902 | T1136.001 |
-| 100211 | 12 | Modification des comptes ou de sudoers | 550, 554 | T1098 |
-| 100212 | 12 | Clé SSH autorisée ajoutée ou modifiée | 550, 554 | T1098.004 |
-| 100213 | 10 | Tâche cron ajoutée ou modifiée | 550, 554 | T1053.003 |
-| 100220 | 10 | Attaque web dans les logs du serveur | 31103-31105 | T1190 |
-| 100221 | 13 | Attaque web réussie (HTTP 200) | 31106 | T1190 |
-| 100222 | 13 | Script déposé dans la racine web (webshell) | 554 | T1505.003 |
-| 100230 | 10 | IP bloquée par la réponse active | 651 | — |
+| **100101** | **12** | **Fichier PHP créé/modifié dans `/var/www/html` (webshell) — imposée** | 550, 554 | T1505.003 |
+| **100102** | **10** | **Création d'un compte utilisateur local — imposée** | 5902 | T1136.001 |
+| 100103 | 12 | Brute force SSH depuis le labo | 5712, 5763 | T1110.001 |
+| 100104 | 14 | Connexion réussie après brute force | 40112 | T1110, T1078 |
+| 100105 | 13 | Modification des comptes ou de `sudoers` | 550, 554 | T1548.003, T1098 |
+| 100106 | 12 | Clé SSH autorisée ajoutée ou modifiée | 550, 554 | T1098.004 |
+| 100107 | 10 | Tâche cron ajoutée ou modifiée | 550, 554 | T1053.003 |
+| 100108 | 12 | Script déposé dans la racine web | 554 | T1505.003 |
+| 100109 | 10 | Attaque web dans les logs Apache | 31103-31105 | T1190 |
+| 100110 | 13 | Attaque web réussie (HTTP 200) | 31106 | T1190 |
+| 100111 | 10 | IP bloquée par la réponse active | 651 | — |
 
 ### 3.4 Corrélation dans Splunk (`splunk/tp2_hids`)
-- **Ingestion** : index `wazuh`. Les champs portent les mêmes noms que dans le TP1 : `src_ip` pour l'attaquant, `dest_ip` pour l'hôte visé.
-- **Macros** : `tp2_nids`, `tp2_hids`, `tp2_attaquant` et `tp2_nids_web`.
-- **Cinq alertes planifiées** :
-  - brute force SSH vu par le réseau et par l'hôte ;
-  - compromission probable ;
-  - attaque web vue par le réseau et par l'hôte ;
-  - webshell ou attaque réussie après une attaque web réseau ;
-  - alertes Wazuh critiques.
-- **Tableau de bord `tp2_correlation`** : couverture NIDS / HIDS par attaquant, et chronologie d'un attaquant au clic.
+- **Ingestion** : index `hids_wazuh` (Universal Forwarder du manager, `sourcetype = _json`). Les champs portent les mêmes noms que dans le TP1 : `src_ip` pour l'attaquant, `dest_ip` pour l'hôte visé ; `rule.groups` est conservé pour la corrélation imposée.
+- **Macros** : `tp2_nids`, `tp2_hids`, `tp2_attaquant`, `tp2_nids_web` et `tp2_cible` (identité normalisée de la cible bi-domiciliée).
+- **Corrélation imposée** « Reconnaissance NIDS suivie d'attaque HIDS » : une IP vue en balayage SYN (Suricata) **et** en échec d'authentification (Wazuh) en moins de 10 min.
+- **Corrélations complémentaires** : force brute SSH réseau et hôte ; compromission après reconnaissance (pivot : connexion réussie) ; attaque web puis webshell.
+- **Tableau de bord Splunk `tp2_correlation`** et tableau de bord Grafana « SOC unifié ».
 
 ## 4. Scénarios
 
 | # | Scénario | Généré par | Détection hôte attendue | Corrélation attendue |
 |---|---|---|---|---|
-| 1 | Brute force SSH puis connexion réussie | `attack-tests.sh compromission` | 100201, 100202 | Brute force SSH NIDS et HIDS ; compromission probable |
-| 2 | Brute force SSH avec blocage | `attack-tests.sh bruteforce` (IP hors liste blanche) | 100201, puis 100230 | Brute force SSH NIDS et HIDS |
-| 3 | Attaques web | `attack-tests.sh web` | 100220, éventuellement 100221 | Attaque web NIDS et HIDS |
-| 4 | Création d'un utilisateur | `hids-tests.sh` | 100210 | — (invisible pour le réseau) |
-| 5 | Modification de sudoers | `hids-tests.sh` | 100211 | — |
-| 6 | Ajout d'une clé SSH | `hids-tests.sh` | 100212 | — |
-| 7 | Ajout d'une tâche cron | `hids-tests.sh` | 100213 | — |
-| 8 | Dépôt d'un webshell | `hids-tests.sh` après `attack-tests.sh web` | 100222 | Webshell après attaque web réseau |
+| 1 | Brute force SSH puis connexion réussie | `attack-tests.sh compromission` | 100103, 100104 | Reconnaissance NIDS suivie d'attaque HIDS ; compromission après reconnaissance |
+| 2 | Brute force SSH avec blocage | `attack-tests.sh bruteforce` (Kali hors liste blanche) | 100103, puis 100111 | Force brute SSH NIDS et HIDS |
+| 3 | Attaques web (sqlmap) | `attack-tests.sh web` | 100109, éventuellement 100110 | Reconnaissance NIDS suivie d'attaque HIDS |
+| 4 | Création d'un utilisateur | `hids-tests.sh` | 100102 | — (invisible pour le réseau) |
+| 5 | Modification de sudoers | `hids-tests.sh` | 100105 | — |
+| 6 | Ajout d'une clé SSH | `hids-tests.sh` | 100106 | — |
+| 7 | Ajout d'une tâche cron | `hids-tests.sh` | 100107 | — |
+| 8 | Dépôt d'un webshell PHP | `hids-tests.sh` après `attack-tests.sh web` | 100101 | Attaque web NIDS puis webshell HIDS |
 
 ## 5. Résultats
 
@@ -114,17 +110,17 @@ _à compléter : coller ici la sortie du script_
 
 | Alerte Splunk | Déclenchée ? | Attaquant / hôte | Remarques |
 |---|---|---|---|
-| TP2 - Corrélation brute force SSH NIDS et HIDS | _à compléter_ | _à compléter_ | |
-| TP2 - Compromission probable connexion après attaque réseau | _à compléter_ | _à compléter_ | |
-| TP2 - Corrélation attaque web NIDS et HIDS | _à compléter_ | _à compléter_ | |
-| TP2 - Webshell ou attaque réussie après attaque web réseau | _à compléter_ | _à compléter_ | |
-| TP2 - Alertes Wazuh critiques | _à compléter_ | _à compléter_ | |
+| Corrélation SOC - Reconnaissance NIDS suivie d'attaque HIDS (imposée) | _à compléter_ | _à compléter_ | |
+| Corrélation SOC - Force brute SSH réseau et hôte | _à compléter_ | _à compléter_ | |
+| Corrélation SOC - Compromission après reconnaissance | _à compléter_ | _à compléter_ | |
+| Corrélation SOC - Attaque web NIDS puis webshell HIDS | _à compléter_ | _à compléter_ | |
+| Alerte HIDS - Modification de fichier critique | _à compléter_ | _à compléter_ | |
 
 ### 5.3 Captures d'écran
 
 À placer dans `docs/captures/` :
 - liste des agents actifs (`agent_control -l` ou dashboard Wazuh) ;
-- tableau de bord Splunk `tp2_correlation`, avec la couverture par attaquant ;
+- tableau de bord Splunk `tp2_correlation` et tableau de bord Grafana « SOC unifié », avec la couverture par attaquant ;
 - chronologie complète d'un attaquant, réseau et hôte ;
 - alertes de corrélation déclenchées ;
 - règle iptables posée par la réponse active (`sudo iptables -L -n` sur l'hôte attaqué).
@@ -143,7 +139,7 @@ Pistes à développer à partir des résultats :
 
 **Apport de la corrélation :** _à compléter_. Par exemple, sur le scénario 1 : le NIDS seul signale une tentative, le HIDS seul signale une connexion apparemment normale, et seule la combinaison des deux révèle une compromission.
 
-**Faux positifs observés :** _à compléter_ (par exemple, un administrateur qui se trompe plusieurs fois de mot de passe déclenche 100201, puis 100202).
+**Faux positifs observés :** _à compléter_ (par exemple, un administrateur qui se trompe plusieurs fois de mot de passe déclenche 100103, puis 100104).
 
 ## 7. Limites et améliorations
 
