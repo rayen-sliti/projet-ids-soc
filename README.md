@@ -79,5 +79,11 @@ sudo ./scripts/check-detections.sh 30
 - [Installation et validation](docs/installation.md) : procédure pas à pas, dépannage
 - [Rapport TP1 (NIDS)](docs/rapport-tp1.md) : objectifs, mise en œuvre, scénarios, résultats (à compléter)
 - [Rapport TP2 (HIDS + corrélation)](docs/rapport-tp2.md) : Wazuh, règles locales, corrélations, résultats (à compléter)
+- [Matrice de conformité](docs/conformite-tp.md) : chaque exigence des énoncés → fichier du dépôt → état
+- [Matrice MITRE ATT&CK](docs/matrice-mitre.md) : couverture des techniques par couche (NIDS / HIDS / corrélation)
+- [Registre des tests](docs/registre-tests.md) : modèle à remplir pendant les scénarios (commande, délai, IDs)
+- [Runbook SOC](docs/runbook-soc.md) : procédure de réponse de l'analyste par type d'alerte
+
+Générer les livrables à rendre (archives ZIP L2 + exports JSON L3) : `./scripts/make-livrables.sh` → dossier `livrables/`.
 
 L'architecture et l'installation couvrent les deux TP (partie TP2 en fin de document).
