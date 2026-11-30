@@ -1,36 +1,121 @@
 {
-  "uid": "tp2-soc",
-  "title": "TP2 SOC - NIDS + HIDS unifié",
-  "description": "Vue SOC unifiée : Suricata et Zeek (réseau) + Wazuh (hôtes), réseau 192.168.10.0/24",
+  "uid": "soc-unifie",
+  "title": "SOC unifié - Corrélation NIDS + HIDS",
+  "description": "TP2 : vue SOC unifiée (Suricata, Zeek, Wazuh) et corrélation imposée, via l'API REST de Splunk (plugin Infinity)",
   "tags": [
-    "tp2",
     "soc",
-    "suricata",
-    "zeek",
-    "wazuh"
+    "tp2"
   ],
   "timezone": "browser",
-  "schemaVersion": 39,
-  "version": 1,
   "editable": true,
+  "graphTooltip": 1,
   "refresh": "30s",
+  "schemaVersion": 41,
+  "version": 1,
   "time": {
-    "from": "now-6h",
+    "from": "now-24h",
     "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "10s",
+      "30s",
+      "1m",
+      "5m",
+      "15m"
+    ]
   },
   "templating": {
     "list": [
       {
         "type": "textbox",
-        "name": "attaquant",
-        "label": "IP attaquante",
-        "description": "Filtre texte sur toutes les requêtes (vide = tout afficher)",
-        "query": "",
+        "name": "ip_source",
+        "label": "IP source",
+        "description": "IP de l'attaquant (* = toutes, joker accepté : 192.168.10.*)",
+        "query": "*",
         "current": {
-          "text": "",
-          "value": ""
+          "text": "*",
+          "value": "*"
         },
+        "options": [
+          {
+            "selected": true,
+            "text": "*",
+            "value": "*"
+          }
+        ],
         "hide": 0
+      },
+      {
+        "type": "custom",
+        "name": "niveau_min",
+        "label": "Niveau Wazuh minimal",
+        "query": "0,3,7,10,12",
+        "current": {
+          "text": "3",
+          "value": "3"
+        },
+        "hide": 0,
+        "options": [
+          {
+            "text": "0",
+            "value": "0",
+            "selected": false
+          },
+          {
+            "text": "3",
+            "value": "3",
+            "selected": true
+          },
+          {
+            "text": "7",
+            "value": "7",
+            "selected": false
+          },
+          {
+            "text": "10",
+            "value": "10",
+            "selected": false
+          },
+          {
+            "text": "12",
+            "value": "12",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "type": "custom",
+        "name": "intervalle",
+        "label": "Intervalle",
+        "query": "1m,5m,15m,1h",
+        "current": {
+          "text": "5m",
+          "value": "5m"
+        },
+        "hide": 0,
+        "options": [
+          {
+            "text": "1m",
+            "value": "1m",
+            "selected": false
+          },
+          {
+            "text": "5m",
+            "value": "5m",
+            "selected": true
+          },
+          {
+            "text": "15m",
+            "value": "15m",
+            "selected": false
+          },
+          {
+            "text": "1h",
+            "value": "1h",
+            "selected": false
+          }
+        ]
       }
     ]
   },
@@ -39,19 +124,21 @@
   },
   "links": [
     {
-      "title": "TP1 NIDS",
       "type": "dashboards",
       "tags": [
-        "tp1"
+        "soc"
       ],
-      "asDropdown": false
+      "asDropdown": true,
+      "title": "Tableaux de bord SOC",
+      "includeVars": true,
+      "keepTime": true
     }
   ],
   "panels": [
     {
-      "type": "row",
-      "title": "Vue d'ensemble",
       "id": 1,
+      "type": "row",
+      "title": "Indicateurs critiques",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -62,209 +149,79 @@
       "panels": []
     },
     {
-      "type": "stat",
-      "title": "Alertes Suricata",
-      "description": "Alertes Suricata (event_type=alert) sur la période",
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
-          },
-          "expr": "sum(count_over_time({job=\"suricata\", event_type=\"alert\"} |= \"$attaquant\" [$__range]))",
-          "legendFormat": "",
-          "queryType": "instant"
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "background",
-        "graphMode": "none",
-        "textMode": "value",
-        "justifyMode": "center"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "noValue": "0",
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "blue",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
       "id": 2,
+      "type": "stat",
+      "title": "NIDS - alertes haute sévérité",
+      "description": "",
       "datasource": {
-        "type": "loki",
-        "uid": "loki-tp1"
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
       },
       "gridPos": {
         "x": 0,
         "y": 1,
-        "w": 4,
+        "w": 6,
         "h": 4
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Notices Zeek",
-      "description": "Détections Zeek (notice.log)",
+      },
       "targets": [
         {
           "refId": "A",
           "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
           },
-          "expr": "sum(count_over_time({job=\"zeek\", log_type=\"notice\"} |= \"$attaquant\" [$__range]))",
-          "legendFormat": "",
-          "queryType": "instant"
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "background",
-        "graphMode": "none",
-        "textMode": "value",
-        "justifyMode": "center"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "noValue": "0",
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "data": "",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
               {
-                "color": "purple",
-                "value": null
+                "key": "search",
+                "value": "search index=nids_suricata event_type=alert alert.severity=1 | stats count AS total"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              },
+              {
+                "key": "count",
+                "value": "0"
               }
             ]
-          }
-        },
-        "overrides": []
-      },
-      "id": 3,
-      "datasource": {
-        "type": "loki",
-        "uid": "loki-tp1"
-      },
-      "gridPos": {
-        "x": 4,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Alertes Wazuh",
-      "description": "Toutes les alertes Wazuh (niveau 3 et plus)",
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
           },
-          "expr": "sum(count_over_time({job=\"wazuh\"} |= \"$attaquant\" [$__range]))",
-          "legendFormat": "",
-          "queryType": "instant"
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "total",
+              "text": "NIDS - alertes haute sévérité",
+              "type": "number"
+            }
+          ],
+          "filters": []
         }
       ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "background",
-        "graphMode": "none",
-        "textMode": "value",
-        "justifyMode": "center"
-      },
       "fieldConfig": {
         "defaults": {
-          "noValue": "0",
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "orange",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "id": 4,
-      "datasource": {
-        "type": "loki",
-        "uid": "loki-tp1"
-      },
-      "gridPos": {
-        "x": 8,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Wazuh critiques (12+)",
-      "description": "Alertes Wazuh de niveau 12 ou plus",
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
+          "color": {
+            "mode": "thresholds"
           },
-          "expr": "sum(count_over_time({job=\"wazuh\"} |= \"$attaquant\" | json level=\"rule.level\" | level >= 12 [$__range]))",
-          "legendFormat": "",
-          "queryType": "instant"
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "background",
-        "graphMode": "none",
-        "textMode": "value",
-        "justifyMode": "center"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "noValue": "0",
-          "unit": "short",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -273,59 +230,218 @@
                 "value": null
               },
               {
-                "color": "red",
+                "color": "orange",
                 "value": 1
+              },
+              {
+                "color": "red",
+                "value": 10
               }
             ]
-          }
+          },
+          "unit": "none",
+          "decimals": 0
         },
         "overrides": []
       },
-      "id": 5,
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "HIDS - alertes critiques (12+)",
+      "description": "",
       "datasource": {
-        "type": "loki",
-        "uid": "loki-tp1"
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "data": "",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search index=hids_wazuh rule.level>=12 | stats count AS total"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "total",
+              "text": "HIDS - alertes critiques (12+)",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 10
+              }
+            ]
+          },
+          "unit": "none",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Incidents corrélés",
+      "description": "Recherche de corrélation imposée : balayage SYN (Suricata) puis échecs d'authentification (Wazuh) depuis la même IP en 10 minutes",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
       },
       "gridPos": {
         "x": 12,
         "y": 1,
-        "w": 4,
+        "w": 6,
         "h": 4
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Attaquants confirmés NIDS + HIDS",
-      "description": "IP sources présentes à la fois dans les alertes Suricata et dans les alertes Wazuh",
+      },
       "targets": [
         {
           "refId": "A",
           "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
           },
-          "expr": "count(sum by (ip) (count_over_time({job=\"suricata\", event_type=\"alert\"} | json ip=\"src_ip\" [$__range])) and sum by (ip) (count_over_time({job=\"wazuh\"} | json ip=\"data.srcip\" | ip != \"\" [$__range])))",
-          "legendFormat": "",
-          "queryType": "instant"
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "data": "",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search (index=nids_suricata \"Balayage SYN\") OR (index=hids_wazuh rule.groups=\"authentication_failed\") | eval attacker_ip=coalesce(src_ip, 'data.srcip') | where isnotnull(attacker_ip) | stats earliest(_time) as debut, latest(_time) as fin, values(index) as sources, count as total_events by attacker_ip | eval duree_min=round((fin-debut)/60, 2) | where mvcount(sources) > 1 AND duree_min <= 10 | stats count AS total"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "total",
+              "text": "Incidents corrélés",
+              "type": "number"
+            }
+          ],
+          "filters": []
         }
       ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "background",
-        "graphMode": "none",
-        "textMode": "value",
-        "justifyMode": "center"
-      },
       "fieldConfig": {
         "defaults": {
-          "noValue": "0",
-          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -338,38 +454,12 @@
                 "value": 1
               }
             ]
-          }
+          },
+          "unit": "none",
+          "decimals": 0
         },
         "overrides": []
       },
-      "id": 6,
-      "datasource": {
-        "type": "loki",
-        "uid": "loki-tp1"
-      },
-      "gridPos": {
-        "x": 16,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Hôtes avec alertes Wazuh",
-      "description": "Nombre d'agents (hôtes) ayant produit au moins une alerte",
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
-          },
-          "expr": "count(sum by (agent) (count_over_time({job=\"wazuh\"} | json agent=\"agent.name\" [$__range])))",
-          "legendFormat": "",
-          "queryType": "instant"
-        }
-      ],
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -382,11 +472,82 @@
         "graphMode": "none",
         "textMode": "value",
         "justifyMode": "center"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "IP vues par NIDS et HIDS",
+      "description": "",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
       },
+      "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "data": "",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search (index=nids_suricata event_type=alert) OR (index=nids_zeek source=\"*notice.log\") OR (index=hids_wazuh rule.level>=$niveau_min) | eval ip=coalesce(src_ip, src, 'data.srcip'), outil=case(index=\"nids_suricata\", \"Suricata\", index=\"nids_zeek\", \"Zeek\", index=\"hids_wazuh\", \"Wazuh\"), couche=if(index=\"hids_wazuh\", \"HIDS\", \"NIDS\") | where isnotnull(ip) | stats dc(couche) AS n BY ip | where n=2 | stats count AS total"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "total",
+              "text": "IP vues par NIDS et HIDS",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
       "fieldConfig": {
         "defaults": {
-          "noValue": "0",
-          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -399,90 +560,123 @@
                 "value": 1
               }
             ]
-          }
+          },
+          "unit": "none",
+          "decimals": 0
         },
         "overrides": []
       },
-      "id": 7,
-      "datasource": {
-        "type": "loki",
-        "uid": "loki-tp1"
-      },
-      "gridPos": {
-        "x": 20,
-        "y": 1,
-        "w": 4,
-        "h": 4
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
       }
     },
     {
-      "type": "row",
-      "title": "Activité dans le temps",
-      "id": 8,
-      "collapsed": false,
+      "id": 6,
+      "type": "timeseries",
+      "title": "Chronologie superposée NIDS / HIDS",
+      "description": "Les trois sources sur le même axe : un pic Suricata suivi d'un pic Wazuh signale une attaque qui passe du réseau à l'hôte",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
       "gridPos": {
         "x": 0,
         "y": 5,
         "w": 24,
-        "h": 1
+        "h": 8
       },
-      "panels": []
-    },
-    {
-      "type": "timeseries",
-      "title": "Détections par outil",
-      "description": "Suricata, Zeek et Wazuh sur une même échelle de temps",
       "targets": [
         {
           "refId": "A",
           "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
           },
-          "expr": "sum(count_over_time({job=\"suricata\", event_type=\"alert\"} |= \"$attaquant\" [$__interval]))",
-          "legendFormat": "Suricata",
-          "queryType": "range"
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "data": "",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search (index=nids_suricata event_type=alert) OR (index=nids_zeek source=\"*notice.log\") OR (index=hids_wazuh rule.level>=$niveau_min) | eval ip=coalesce(src_ip, src, 'data.srcip'), outil=case(index=\"nids_suricata\", \"Suricata\", index=\"nids_zeek\", \"Zeek\", index=\"hids_wazuh\", \"Wazuh\"), couche=if(index=\"hids_wazuh\", \"HIDS\", \"NIDS\") | search ip=\"$ip_source\" | timechart span=$intervalle count(eval(outil=\"Suricata\")) AS Suricata count(eval(outil=\"Zeek\")) AS Zeek count(eval(outil=\"Wazuh\")) AS Wazuh"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              }
+            ]
           },
-          "expr": "sum(count_over_time({job=\"zeek\", log_type=\"notice\"} |= \"$attaquant\" [$__interval]))",
-          "legendFormat": "Zeek",
-          "queryType": "range"
-        },
-        {
-          "refId": "C",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
-          },
-          "expr": "sum(count_over_time({job=\"wazuh\"} |= \"$attaquant\" [$__interval]))",
-          "legendFormat": "Wazuh",
-          "queryType": "range"
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "_time",
+              "text": "Temps",
+              "type": "timestamp"
+            },
+            {
+              "selector": "Suricata",
+              "text": "Suricata",
+              "type": "number"
+            },
+            {
+              "selector": "Zeek",
+              "text": "Zeek",
+              "type": "number"
+            },
+            {
+              "selector": "Wazuh",
+              "text": "Wazuh",
+              "type": "number"
+            }
+          ],
+          "filters": []
         }
       ],
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
           "custom": {
             "drawStyle": "bars",
             "fillOpacity": 80,
+            "lineWidth": 1,
             "stacking": {
-              "mode": "normal"
+              "mode": "none",
+              "group": "A"
             }
-          }
+          },
+          "unit": "none",
+          "decimals": 0
         },
         "overrides": [
           {
@@ -525,122 +719,6 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "orange"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "id": 9,
-      "datasource": {
-        "type": "loki",
-        "uid": "loki-tp1"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 6,
-        "w": 12,
-        "h": 8
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Alertes Wazuh par gravité",
-      "description": "Faible : 3-6, élevée : 7-11, critique : 12 et plus",
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
-          },
-          "expr": "sum(count_over_time({job=\"wazuh\"} |= \"$attaquant\" | json level=\"rule.level\" | level < 7 [$__interval]))",
-          "legendFormat": "Faible (3-6)",
-          "queryType": "range"
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
-          },
-          "expr": "sum(count_over_time({job=\"wazuh\"} |= \"$attaquant\" | json level=\"rule.level\" | level >= 7 and level < 12 [$__interval]))",
-          "legendFormat": "Élevée (7-11)",
-          "queryType": "range"
-        },
-        {
-          "refId": "C",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
-          },
-          "expr": "sum(count_over_time({job=\"wazuh\"} |= \"$attaquant\" | json level=\"rule.level\" | level >= 12 [$__interval]))",
-          "legendFormat": "Critique (12+)",
-          "queryType": "range"
-        }
-      ],
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "drawStyle": "bars",
-            "fillOpacity": 80,
-            "stacking": {
-              "mode": "normal"
-            }
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Faible (3-6)"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "green"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Élevée (7-11)"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "orange"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Critique (12+)"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
                   "fixedColor": "red"
                 }
               }
@@ -648,693 +726,491 @@
           }
         ]
       },
-      "id": 10,
-      "datasource": {
-        "type": "loki",
-        "uid": "loki-tp1"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 6,
-        "w": 12,
-        "h": 8
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
       }
     },
     {
+      "id": 7,
       "type": "row",
-      "title": "Corrélation NIDS + HIDS",
-      "id": 11,
+      "title": "Attaquants et incidents",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 14,
+        "y": 13,
         "w": 24,
         "h": 1
       },
       "panels": []
     },
     {
+      "id": 8,
       "type": "table",
-      "title": "Attaquants confirmés par le réseau ET par les hôtes",
-      "description": "Pour chaque IP vue par Suricata et par Wazuh : nombre d'alertes de chaque côté",
+      "title": "Incidents corrélés (Reconnaissance NIDS suivie d'attaque HIDS)",
+      "description": "",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      },
       "targets": [
         {
           "refId": "A",
           "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
           },
-          "expr": "sum by (ip) (count_over_time({job=\"suricata\", event_type=\"alert\"} | json ip=\"src_ip\" [$__range])) and sum by (ip) (count_over_time({job=\"wazuh\"} | json ip=\"data.srcip\" | ip != \"\" [$__range]))",
-          "legendFormat": "",
-          "queryType": "instant",
-          "format": "table"
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
-          },
-          "expr": "sum by (ip) (count_over_time({job=\"wazuh\"} | json ip=\"data.srcip\" | ip != \"\" [$__range])) and sum by (ip) (count_over_time({job=\"suricata\", event_type=\"alert\"} | json ip=\"src_ip\" [$__range]))",
-          "legendFormat": "",
-          "queryType": "instant",
-          "format": "table"
-        }
-      ],
-      "transformations": [
-        {
-          "id": "merge",
-          "options": {}
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true
-            },
-            "renameByName": {
-              "ip": "IP attaquante",
-              "Value #A": "Alertes NIDS (Suricata)",
-              "Value #B": "Alertes HIDS (Wazuh)"
-            }
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "data": "",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
               {
-                "field": "Alertes HIDS (Wazuh)",
-                "desc": true
+                "key": "search",
+                "value": "search (index=nids_suricata \"Balayage SYN\") OR (index=hids_wazuh rule.groups=\"authentication_failed\") | eval attacker_ip=coalesce(src_ip, 'data.srcip') | where isnotnull(attacker_ip) | stats earliest(_time) as debut, latest(_time) as fin, values(index) as sources, count as total_events by attacker_ip | eval duree_min=round((fin-debut)/60, 2) | where mvcount(sources) > 1 AND duree_min <= 10 | eval debut=strftime(debut, \"%Y-%m-%d %H:%M:%S\"), fin=strftime(fin, \"%Y-%m-%d %H:%M:%S\"), sources=mvjoin(sources, \", \") | table attacker_ip debut fin duree_min sources total_events"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              },
+              {
+                "key": "count",
+                "value": "0"
               }
             ]
-          }
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "attacker_ip",
+              "text": "IP attaquante",
+              "type": "string"
+            },
+            {
+              "selector": "debut",
+              "text": "Début",
+              "type": "string"
+            },
+            {
+              "selector": "fin",
+              "text": "Fin",
+              "type": "string"
+            },
+            {
+              "selector": "duree_min",
+              "text": "Durée (min)",
+              "type": "number"
+            },
+            {
+              "selector": "sources",
+              "text": "Sources",
+              "type": "string"
+            },
+            {
+              "selector": "total_events",
+              "text": "Événements",
+              "type": "number"
+            }
+          ],
+          "filters": []
         }
       ],
-      "options": {
-        "showHeader": true,
-        "cellHeight": "sm"
-      },
       "fieldConfig": {
         "defaults": {
           "custom": {
             "align": "auto",
-            "cellOptions": {
-              "type": "auto"
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Top IP multi-sources",
+      "description": "",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "data": "",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search (index=nids_suricata event_type=alert) OR (index=nids_zeek source=\"*notice.log\") OR (index=hids_wazuh rule.level>=$niveau_min) | eval ip=coalesce(src_ip, src, 'data.srcip'), outil=case(index=\"nids_suricata\", \"Suricata\", index=\"nids_zeek\", \"Zeek\", index=\"hids_wazuh\", \"Wazuh\"), couche=if(index=\"hids_wazuh\", \"HIDS\", \"NIDS\") | where isnotnull(ip) | search ip=\"$ip_source\" | stats count AS evenements dc(couche) AS couches values(outil) AS outils min(_time) AS premiere max(_time) AS derniere BY ip | sort - couches - evenements | head 15 | eval outils=mvjoin(outils, \", \"), premiere=strftime(premiere, \"%H:%M:%S\"), derniere=strftime(derniere, \"%H:%M:%S\")"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "ip",
+              "text": "IP",
+              "type": "string"
+            },
+            {
+              "selector": "couches",
+              "text": "Couches (1-2)",
+              "type": "number"
+            },
+            {
+              "selector": "outils",
+              "text": "Outils",
+              "type": "string"
+            },
+            {
+              "selector": "evenements",
+              "text": "Événements",
+              "type": "number"
+            },
+            {
+              "selector": "premiere",
+              "text": "Première",
+              "type": "string"
+            },
+            {
+              "selector": "derniere",
+              "text": "Dernière",
+              "type": "string"
             }
+          ],
+          "filters": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
           }
         },
         "overrides": [
           {
             "matcher": {
-              "id": "byRegexp",
-              "options": "Alertes.*"
+              "id": "byName",
+              "options": "Couches (1-2)"
             },
             "properties": [
               {
                 "id": "custom.cellOptions",
                 "value": {
-                  "type": "color-background",
-                  "mode": "gradient"
+                  "type": "color-background"
                 }
               },
               {
-                "id": "color",
+                "id": "thresholds",
                 "value": {
-                  "mode": "continuous-YlRd"
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 2
+                    }
+                  ]
                 }
               }
             ]
           }
         ]
       },
-      "id": 12,
-      "datasource": {
-        "type": "loki",
-        "uid": "loki-tp1"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 15,
-        "w": 12,
-        "h": 8
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
       }
     },
     {
+      "id": 10,
       "type": "bargauge",
-      "title": "Top 10 attaquants vus par le NIDS (Suricata)",
+      "title": "Détections par outil",
       "description": "",
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
-          },
-          "expr": "topk(10, sum by (src_ip) (count_over_time({job=\"suricata\", event_type=\"alert\"} | json src_ip=\"src_ip\" [$__range])))",
-          "legendFormat": "{{src_ip}}",
-          "queryType": "instant"
-        }
-      ],
-      "options": {
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "showUnfilled": true,
-        "valueMode": "color",
-        "namePlacement": "left",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
-          }
-        },
-        "overrides": []
-      },
-      "id": 13,
       "datasource": {
-        "type": "loki",
-        "uid": "loki-tp1"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 15,
-        "w": 6,
-        "h": 8
-      }
-    },
-    {
-      "type": "bargauge",
-      "title": "Top 10 attaquants vus par le HIDS (Wazuh)",
-      "description": "",
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
-          },
-          "expr": "topk(10, sum by (srcip) (count_over_time({job=\"wazuh\"} | json srcip=\"data.srcip\" | srcip != \"\" [$__range])))",
-          "legendFormat": "{{srcip}}",
-          "queryType": "instant"
-        }
-      ],
-      "options": {
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "showUnfilled": true,
-        "valueMode": "color",
-        "namePlacement": "left",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "orange"
-          }
-        },
-        "overrides": []
-      },
-      "id": 14,
-      "datasource": {
-        "type": "loki",
-        "uid": "loki-tp1"
-      },
-      "gridPos": {
-        "x": 18,
-        "y": 15,
-        "w": 6,
-        "h": 8
-      }
-    },
-    {
-      "type": "row",
-      "title": "Détections",
-      "id": 15,
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 23,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "type": "bargauge",
-      "title": "Top 10 signatures Suricata",
-      "description": "",
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
-          },
-          "expr": "topk(10, sum by (signature) (count_over_time({job=\"suricata\", event_type=\"alert\"} |= \"$attaquant\" | json signature=\"alert.signature\" [$__range])))",
-          "legendFormat": "{{signature}}",
-          "queryType": "instant"
-        }
-      ],
-      "options": {
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "showUnfilled": true,
-        "valueMode": "color",
-        "namePlacement": "left",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
-          }
-        },
-        "overrides": []
-      },
-      "id": 16,
-      "datasource": {
-        "type": "loki",
-        "uid": "loki-tp1"
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
       },
       "gridPos": {
         "x": 0,
-        "y": 24,
+        "y": 22,
         "w": 8,
-        "h": 9
-      }
-    },
-    {
-      "type": "bargauge",
-      "title": "Top 10 règles Wazuh",
-      "description": "",
+        "h": 8
+      },
       "targets": [
         {
           "refId": "A",
           "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
           },
-          "expr": "topk(10, sum by (rule) (count_over_time({job=\"wazuh\"} |= \"$attaquant\" | json id=\"rule.id\", desc=\"rule.description\" | label_format rule=\"{{.id}} - {{.desc}}\" [$__range])))",
-          "legendFormat": "{{rule}}",
-          "queryType": "instant"
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "data": "",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search (index=nids_suricata event_type=alert) OR (index=nids_zeek source=\"*notice.log\") OR (index=hids_wazuh rule.level>=$niveau_min) | eval ip=coalesce(src_ip, src, 'data.srcip'), outil=case(index=\"nids_suricata\", \"Suricata\", index=\"nids_zeek\", \"Zeek\", index=\"hids_wazuh\", \"Wazuh\"), couche=if(index=\"hids_wazuh\", \"HIDS\", \"NIDS\") | search ip=\"$ip_source\" | stats count BY outil"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "outil",
+              "text": "Outil",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Nombre",
+              "type": "number"
+            }
+          ],
+          "filters": []
         }
       ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "continuous-YlRd"
+          },
+          "unit": "none",
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": []
+      },
       "options": {
         "orientation": "horizontal",
-        "displayMode": "basic",
+        "displayMode": "gradient",
         "showUnfilled": true,
         "valueMode": "color",
         "namePlacement": "left",
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
+          "calcs": [],
+          "fields": "",
+          "values": true
         }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "orange"
-          }
-        },
-        "overrides": []
-      },
-      "id": 17,
+      }
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Chronologie de l'attaquant",
+      "description": "Saisir une IP dans la variable « IP source » pour suivre un attaquant",
       "datasource": {
-        "type": "loki",
-        "uid": "loki-tp1"
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
       },
       "gridPos": {
         "x": 8,
-        "y": 24,
-        "w": 8,
-        "h": 9
-      }
-    },
-    {
-      "type": "bargauge",
-      "title": "Règles locales TP2 déclenchées",
-      "description": "Règles 100200-100299 de wazuh/rules/local_rules.xml",
+        "y": 22,
+        "w": 16,
+        "h": 8
+      },
       "targets": [
         {
           "refId": "A",
           "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
           },
-          "expr": "sum by (rule) (count_over_time({job=\"wazuh\"} |= \"$attaquant\" | json id=\"rule.id\", desc=\"rule.description\" | id =~ \"1002[0-9][0-9]\" | label_format rule=\"{{.id}} - {{.desc}}\" [$__range]))",
-          "legendFormat": "{{rule}}",
-          "queryType": "instant"
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "data": "",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search (index=nids_suricata event_type=alert) OR (index=nids_zeek source=\"*notice.log\") OR (index=hids_wazuh rule.level>=$niveau_min) | eval ip=coalesce(src_ip, src, 'data.srcip'), outil=case(index=\"nids_suricata\", \"Suricata\", index=\"nids_zeek\", \"Zeek\", index=\"hids_wazuh\", \"Wazuh\"), couche=if(index=\"hids_wazuh\", \"HIDS\", \"NIDS\") | where isnotnull(ip) | search ip=\"$ip_source\" | eval detail=coalesce('alert.signature', note, 'rule.description'), cible=coalesce(dest_ip, 'agent.name') | sort 0 - _time | head 200 | eval heure=strftime(_time, \"%Y-%m-%d %H:%M:%S\") | table heure couche outil ip cible detail"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "heure",
+              "text": "Heure",
+              "type": "string"
+            },
+            {
+              "selector": "couche",
+              "text": "Couche",
+              "type": "string"
+            },
+            {
+              "selector": "outil",
+              "text": "Outil",
+              "type": "string"
+            },
+            {
+              "selector": "ip",
+              "text": "IP",
+              "type": "string"
+            },
+            {
+              "selector": "cible",
+              "text": "Cible",
+              "type": "string"
+            },
+            {
+              "selector": "detail",
+              "text": "Détection",
+              "type": "string"
+            }
+          ],
+          "filters": []
         }
       ],
-      "options": {
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "showUnfilled": true,
-        "valueMode": "color",
-        "namePlacement": "left",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        }
-      },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "red"
+          "custom": {
+            "align": "auto",
+            "filterable": true
           }
         },
         "overrides": []
       },
-      "id": 18,
-      "datasource": {
-        "type": "loki",
-        "uid": "loki-tp1"
-      },
-      "gridPos": {
-        "x": 16,
-        "y": 24,
-        "w": 8,
-        "h": 9
-      }
-    },
-    {
-      "type": "piechart",
-      "title": "Tactiques MITRE ATT&CK (Wazuh)",
-      "description": "Première tactique MITRE de chaque alerte Wazuh",
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
-          },
-          "expr": "sum by (tactique) (count_over_time({job=\"wazuh\"} |= \"$attaquant\" | json tactique=\"rule.mitre.tactic[0]\" | tactique != \"\" [$__range]))",
-          "legendFormat": "{{tactique}}",
-          "queryType": "instant"
-        }
-      ],
       "options": {
-        "pieType": "donut",
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "values": [
-            "value"
-          ]
-        },
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
         }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "id": 19,
-      "datasource": {
-        "type": "loki",
-        "uid": "loki-tp1"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 33,
-        "w": 8,
-        "h": 9
-      }
-    },
-    {
-      "type": "piechart",
-      "title": "Notices Zeek par type",
-      "description": "",
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
-          },
-          "expr": "sum by (note) (count_over_time({job=\"zeek\", log_type=\"notice\"} |= \"$attaquant\" | json note=\"note\" [$__range]))",
-          "legendFormat": "{{note}}",
-          "queryType": "instant"
-        }
-      ],
-      "options": {
-        "pieType": "donut",
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "values": [
-            "value"
-          ]
-        },
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "id": 20,
-      "datasource": {
-        "type": "loki",
-        "uid": "loki-tp1"
-      },
-      "gridPos": {
-        "x": 8,
-        "y": 33,
-        "w": 8,
-        "h": 9
-      }
-    },
-    {
-      "type": "bargauge",
-      "title": "Alertes Wazuh par hôte",
-      "description": "Hôtes (agents) les plus visés",
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
-          },
-          "expr": "sum by (agent) (count_over_time({job=\"wazuh\"} |= \"$attaquant\" | json agent=\"agent.name\" [$__range]))",
-          "legendFormat": "{{agent}}",
-          "queryType": "instant"
-        }
-      ],
-      "options": {
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "showUnfilled": true,
-        "valueMode": "color",
-        "namePlacement": "left",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "purple"
-          }
-        },
-        "overrides": []
-      },
-      "id": 21,
-      "datasource": {
-        "type": "loki",
-        "uid": "loki-tp1"
-      },
-      "gridPos": {
-        "x": 16,
-        "y": 33,
-        "w": 8,
-        "h": 9
-      }
-    },
-    {
-      "type": "row",
-      "title": "Journaux",
-      "id": 22,
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 42,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "type": "logs",
-      "title": "Alertes Wazuh critiques (niveau 12+)",
-      "description": "",
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
-          },
-          "expr": "{job=\"wazuh\"} |= \"$attaquant\" | json level=\"rule.level\" | level >= 12 | json | line_format \"[{{.rule_level}}] {{.rule_id}} {{.rule_description}}  hôte={{.agent_name}} src={{.data_srcip}}\"",
-          "legendFormat": "",
-          "queryType": "range"
-        }
-      ],
-      "options": {
-        "showTime": true,
-        "wrapLogMessage": true,
-        "sortOrder": "Descending",
-        "enableLogDetails": true,
-        "dedupStrategy": "none"
-      },
-      "id": 23,
-      "datasource": {
-        "type": "loki",
-        "uid": "loki-tp1"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 43,
-        "w": 12,
-        "h": 10
-      }
-    },
-    {
-      "type": "logs",
-      "title": "Intégrité des fichiers (FIM Wazuh)",
-      "description": "Fichiers ajoutés, modifiés ou supprimés sur les hôtes surveillés",
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
-          },
-          "expr": "{job=\"wazuh\"} | json path=\"syscheck.path\" | path != \"\" | json | line_format \"{{.syscheck_event}}  {{.syscheck_path}}  hôte={{.agent_name}}  (règle {{.rule_id}})\"",
-          "legendFormat": "",
-          "queryType": "range"
-        }
-      ],
-      "options": {
-        "showTime": true,
-        "wrapLogMessage": true,
-        "sortOrder": "Descending",
-        "enableLogDetails": true,
-        "dedupStrategy": "none"
-      },
-      "id": 24,
-      "datasource": {
-        "type": "loki",
-        "uid": "loki-tp1"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 43,
-        "w": 12,
-        "h": 10
-      }
-    },
-    {
-      "type": "logs",
-      "title": "Chronologie unifiée (filtrer avec la variable « IP attaquante »)",
-      "description": "Toutes les détections réseau et hôte, triées par date",
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
-          },
-          "expr": "{job=\"suricata\", event_type=\"alert\"} |= \"$attaquant\" | json | line_format \"NIDS Suricata  {{.src_ip}} -> {{.dest_ip}}:{{.dest_port}}  {{.alert_signature}}\"",
-          "legendFormat": "",
-          "queryType": "range"
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
-          },
-          "expr": "{job=\"zeek\", log_type=\"notice\"} |= \"$attaquant\" | json | line_format \"NIDS Zeek      {{.src}}  {{.note}} - {{.msg}}\"",
-          "legendFormat": "",
-          "queryType": "range"
-        },
-        {
-          "refId": "C",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki-tp1"
-          },
-          "expr": "{job=\"wazuh\"} |= \"$attaquant\" | json | line_format \"HIDS Wazuh     {{.data_srcip}} -> {{.agent_name}}  [{{.rule_level}}] {{.rule_description}}\"",
-          "legendFormat": "",
-          "queryType": "range"
-        }
-      ],
-      "options": {
-        "showTime": true,
-        "wrapLogMessage": true,
-        "sortOrder": "Descending",
-        "enableLogDetails": true,
-        "dedupStrategy": "none"
-      },
-      "id": 25,
-      "datasource": {
-        "type": "loki",
-        "uid": "loki-tp1"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 53,
-        "w": 24,
-        "h": 12
       }
     }
   ]

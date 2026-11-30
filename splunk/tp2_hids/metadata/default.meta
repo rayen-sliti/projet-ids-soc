@@ -1,5 +1,5 @@
 # Objets lisibles par tous, modifiables par admin.
-# export = system : l'index wazuh, le sourcetype wazuh:alerts et les macros
+# export = system : les alias de champs Wazuh (dont rule.groups) et les macros
 # tp2_* sont utilisables depuis l'app Search et l'app tp1_nids.
 []
 access = read : [ * ], write : [ admin ]

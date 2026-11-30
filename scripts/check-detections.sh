@@ -75,19 +75,21 @@ fi
 # --- Tableau des résultats ---------------------------------------------------
 # Catégorie | SID Suricata attendus | Notice(s) Zeek attendue(s)
 CHECKS=(
-  "Ping / ICMP|1000001 1000002 1000003|TP1::Ping_Sweep"
-  "Scan SYN|1000101|TP1::Port_Scan"
-  "Scans XMAS / NULL / FIN|1000102 1000103 1000104|"
-  "Scan UDP|1000105|"
-  "Brute force SSH|1000201|SSH::Password_Guessing"
-  "Brute force FTP|1000202|"
-  "Telnet|1000203|TP1::Telnet_Usage"
-  "Connexions RDP répétées|1000204|"
-  "Injection SQL|1000301 1000302|HTTP::SQL_Injection_Attacker HTTP::SQL_Injection_Victim"
-  "XSS / traversal / passwd / cmd|1000303 1000304 1000305 1000306|TP1::Web_Attack"
-  "Outils (User-Agent)|1000401 1000402 1000403 1000404|TP1::Attack_Tool_User_Agent"
-  "FTP anonyme|1000501|TP1::FTP_Anonymous_Login"
-  "DNS .onion|1000502|TP1::DNS_Onion_Query"
+  "Ping / ICMP|1000010 1000011 1000012|TP1::Ping_Sweep"
+  "Balayage SYN (règle imposée)|1000001|TP1::Port_Scan"
+  "Scans XMAS / NULL / FIN|1000020 1000021 1000022|"
+  "Scan UDP|1000023|"
+  "Brute force SSH|1000030|SSH::Password_Guessing"
+  "Brute force FTP|1000031|"
+  "Telnet|1000032|TP1::Telnet_Usage"
+  "Connexions RDP répétées|1000033|"
+  "Injection SQL (règle imposée)|1000003|HTTP::SQL_Injection_Attacker HTTP::SQL_Injection_Victim"
+  "Injection SQL OR 1=1|1000040|"
+  "XSS / traversal / passwd / cmd|1000041 1000042 1000043 1000044|TP1::Web_Attack"
+  "Nikto (règle imposée)|1000002|TP1::Attack_Tool_User_Agent"
+  "Outils sqlmap / NSE / gobuster|1000050 1000051 1000052|"
+  "FTP anonyme|1000060|TP1::FTP_Anonymous_Login"
+  "DNS .onion|1000061|TP1::DNS_Onion_Query"
 )
 
 fmt() {  # nombre -> texte coloré
@@ -140,16 +142,17 @@ fi
 # --- TP2 : HIDS (Wazuh) ------------------------------------------------------
 # Scénario | règles Wazuh attendues | script de test
 HIDS_CHECKS=(
-  "Brute force SSH (hôte)|5712 5763 100201|attack-tests bruteforce"
-  "Connexion après brute force|40112 100202|attack-tests compromission"
-  "Attaque web (logs serveur)|31103 31104 31105 100220|attack-tests web"
-  "Attaque web réussie (HTTP 200)|31106 100221|attack-tests web"
-  "Nouvel utilisateur|5902 100210|hids-tests"
-  "Fichiers de comptes / sudoers|100211|hids-tests"
-  "Clé SSH autorisée|100212|hids-tests"
-  "Tâche planifiée (cron)|100213|hids-tests"
-  "Webshell (racine web)|100222|hids-tests"
-  "Réponse active (IP bloquée)|651 100230|attack-tests bruteforce"
+  "Webshell PHP (règle imposée)|100101|hids-tests"
+  "Nouvel utilisateur (règle imposée)|5902 100102|hids-tests"
+  "Brute force SSH (hôte)|5712 5763 100103|attack-tests bruteforce"
+  "Connexion après brute force|40112 100104|attack-tests compromission"
+  "Fichiers de comptes / sudoers|100105|hids-tests"
+  "Clé SSH autorisée|100106|hids-tests"
+  "Tâche planifiée (cron)|100107|hids-tests"
+  "Script déposé (racine web)|100108|hids-tests"
+  "Attaque web (logs Apache)|31103 31104 31105 100109|attack-tests web"
+  "Attaque web réussie (HTTP 200)|31106 100110|attack-tests web"
+  "Réponse active (IP bloquée)|651 100111|attack-tests bruteforce"
 )
 
 if (( HAS_HIDS )); then
@@ -168,9 +171,9 @@ if (( HAS_HIDS )); then
   printf '%.0s-' {1..84}; echo
   printf '%d / %d scénarios détectés\n\n' "$detected" "$total"
 
-  # Règles TP2 (100200-100299) les plus déclenchées
+  # Règles locales TP2 (100101-100199) les plus déclenchées
   tp2=$(for k in "${!RULE_COUNT[@]}"; do
-    [[ "$k" =~ ^1002[0-9][0-9]$ ]] && printf '  %-10s %s\n' "$k" "${RULE_COUNT[$k]}"
+    [[ "$k" =~ ^1001[0-9][0-9]$ ]] && printf '  %-10s %s\n' "$k" "${RULE_COUNT[$k]}"
   done | sort)
   [[ -n "$tp2" ]] && printf 'Règles locales TP2 déclenchées :\n%s\n\n' "$tp2"
 fi

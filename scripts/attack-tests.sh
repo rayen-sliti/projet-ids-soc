@@ -19,11 +19,11 @@
 #             cible, pour le scénario compromission (sinon le test est ignoré)
 # Outils    : nmap, curl, nc (obligatoires) ; hydra, dig, sshpass (optionnels)
 #
-# Attention (TP2) : la réponse active Wazuh bloque l'IP attaquante 10 min dès
+# Attention (TP2) : la réponse active Wazuh bloque l'IP attaquante 300 s dès
 # le 8e échec SSH, donc AVANT la connexion réussie du scénario compromission.
-# Pour ce scénario, l'IP de cette machine doit être dans <white_list> de
-# wazuh/ossec.conf. Sans cela, la connexion et les tests suivants vers cette
-# cible seront bloqués pendant 10 minutes.
+# Pour ce scénario, l'IP de cette machine (Kali 192.168.10.10) doit être dans
+# <white_list> de wazuh/ossec.conf. Sans cela, la connexion et les tests
+# suivants vers cette cible seront bloqués pendant 300 secondes.
 #
 # Ensuite, sur le capteur / manager : sudo ./check-detections.sh
 # =============================================================================
@@ -59,15 +59,15 @@ http() { curl -s -o /dev/null -m 5 --path-as-is "$@" || true; }
 
 # --- Tests -------------------------------------------------------------------
 test_icmp() {
-  info "ICMP (SID 1000001-1000003, Zeek TP1::Ping_Sweep)"
+  info "ICMP (SID 1000010-1000012, Zeek TP1::Ping_Sweep)"
   step "Ping simple";                 ping -c 3 -W 1 "$TARGET" >/dev/null || true
   step "Ping de grande taille (1200 o)"; ping -c 3 -W 1 -s 1200 "$TARGET" >/dev/null || true
   step "Ping sweep 192.168.10.0/24";  nmap -sn -PE -n 192.168.10.0/24 >/dev/null
 }
 
 test_scan() {
-  info "Scans de ports (SID 1000101-1000105, Zeek TP1::Port_Scan)"
-  step "SYN scan (top 1000)";  nmap -sS -n -T4 "$TARGET" >/dev/null
+  info "Scans de ports (SID 1000001 SYN + 1000020-1000023, Zeek TP1::Port_Scan)"
+  step "Scénario S1 : nmap -sS -sV -p 1-1000"; nmap -sS -sV -n -T4 -p 1-1000 "$TARGET" >/dev/null
   step "XMAS scan";            nmap -sX -n -T4 --top-ports 100 "$TARGET" >/dev/null
   step "NULL scan";            nmap -sN -n -T4 --top-ports 100 "$TARGET" >/dev/null
   step "FIN scan";             nmap -sF -n -T4 --top-ports 100 "$TARGET" >/dev/null
@@ -75,7 +75,7 @@ test_scan() {
 }
 
 test_bruteforce() {
-  info "Brute force (SID 1000201/1000202/1000204, Zeek SSH::Password_Guessing)"
+  info "Brute force (SID 1000030 SSH / 1000031 FTP / 1000033 RDP, Zeek SSH::Password_Guessing)"
   step "Connexions SSH répétées (10)"
   for _ in $(seq 10); do nc -z -w 1 "$TARGET" 22 || true; done
 
@@ -96,9 +96,9 @@ test_bruteforce() {
 }
 
 test_web() {
-  info "Attaques web (SID 1000301-1000306, Zeek HTTP::SQL_Injection_*, TP1::Web_Attack)"
-  step "Injection SQL UNION SELECT (x6, seuil Zeek = 5)"
-  for i in $(seq 6); do http "$WEB/produit.php?id=$i%20UNION%20SELECT%20user,password%20FROM%20users--"; done
+  info "Attaques web (SID 1000003 UNION + 1000040-1000044, Zeek HTTP::SQL_Injection_*, TP1::Web_Attack)"
+  step "Scénario S3 : injection SQL UNION SELECT (x6, seuil Zeek = 5)"
+  for i in $(seq 6); do http "$WEB/dvwa/vulnerabilities/sqli/?id=$i%27%20UNION%20SELECT%20user,password%20FROM%20users--%20-&Submit=Submit"; done
   step "Injection SQL OR 1=1";     http "$WEB/login.php?user=admin'%20OR%20'1'='1&pass=x"
   step "XSS";                      http "$WEB/search.php?q=%3Cscript%3Ealert(1)%3C/script%3E"
   step "Directory traversal";      http "$WEB/../../../../etc/hosts"
@@ -107,27 +107,27 @@ test_web() {
 }
 
 test_tools() {
-  info "Outils d'attaque par User-Agent (SID 1000401-1000404, Zeek TP1::Attack_Tool_User_Agent)"
-  step "Nikto";   http -A "Mozilla/5.00 (Nikto/2.5.0) (Evasions:None) (Test:000001)" "$WEB/"
+  info "Outils d'attaque par User-Agent (SID 1000002 Nikto + 1000050-1000052, Zeek TP1::Attack_Tool_User_Agent)"
+  step "Scénario S2 : Nikto"; http -A "Mozilla/5.00 (Nikto/2.5.0) (Evasions:None) (Test:000001)" "$WEB/dvwa/"
   step "sqlmap";  http -A "sqlmap/1.8 (https://sqlmap.org)" "$WEB/index.php?id=1"
   step "Nmap NSE"; http -A "Mozilla/5.0 (compatible; Nmap Scripting Engine; https://nmap.org/book/nse.html)" "$WEB/"
   step "Gobuster"; http -A "gobuster/3.6" "$WEB/admin/"
 }
 
 test_ftp() {
-  info "FTP anonyme (SID 1000501, Zeek TP1::FTP_Anonymous_Login)"
+  info "FTP anonyme (SID 1000060, Zeek TP1::FTP_Anonymous_Login)"
   step "Login anonymous"
   curl -s -m 5 --user anonymous:tp1@lab.local "ftp://$TARGET/" >/dev/null || true
 }
 
 test_telnet() {
-  info "Telnet (SID 1000203, Zeek TP1::Telnet_Usage si le port 23 est ouvert)"
+  info "Telnet (SID 1000032, Zeek TP1::Telnet_Usage si le port 23 est ouvert)"
   step "Connexion au port 23"
   nc -z -w 2 "$TARGET" 23 || warn "port 23 fermé : seul Suricata alertera (SYN)"
 }
 
 test_dns() {
-  info "DNS .onion (SID 1000502, Zeek TP1::DNS_Onion_Query)"
+  info "DNS .onion (SID 1000061, Zeek TP1::DNS_Onion_Query)"
   step "Requête tp1test.onion vers $DNS_SERVER"
   if have dig; then
     dig +time=1 +tries=1 @"$DNS_SERVER" tp1test.onion >/dev/null || true
@@ -137,10 +137,10 @@ test_dns() {
 }
 
 test_compromission() {
-  info "TP2 - Compromission : brute force SSH puis connexion réussie (Wazuh 100201 -> 100202)"
+  info "TP2 - Compromission : brute force SSH puis connexion réussie (Wazuh 100103 -> 100104)"
   if [[ -z "${SSH_TEST_USER:-}" || -z "${SSH_TEST_PASS:-}" ]]; then
     warn "SSH_TEST_USER / SSH_TEST_PASS non définis : test ignoré"
-    warn "  ex. : sudo SSH_TEST_USER=tp2user SSH_TEST_PASS='...' $0 $TARGET compromission"
+    warn "  ex. : sudo SSH_TEST_USER=student SSH_TEST_PASS='...' $0 $TARGET compromission"
     return 0
   fi
   have sshpass || { warn "sshpass absent (sudo apt install sshpass) : test ignoré"; return 0; }

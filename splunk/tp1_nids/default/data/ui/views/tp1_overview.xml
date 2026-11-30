@@ -18,7 +18,7 @@
       <title>Alertes Suricata</title>
       <single>
         <search>
-          <query>index=suricata sourcetype=suricata:eve event_type=alert | stats count</query>
+          <query>index=nids_suricata event_type=alert | stats count</query>
           <earliest>$periode.earliest$</earliest>
           <latest>$periode.latest$</latest>
         </search>
@@ -29,7 +29,7 @@
       <title>Alertes haute sévérité (1-2)</title>
       <single>
         <search>
-          <query>index=suricata sourcetype=suricata:eve event_type=alert severity&lt;=2 | stats count</query>
+          <query>index=nids_suricata event_type=alert severity&lt;=2 | stats count</query>
           <earliest>$periode.earliest$</earliest>
           <latest>$periode.latest$</latest>
         </search>
@@ -43,7 +43,7 @@
       <title>Notices Zeek</title>
       <single>
         <search>
-          <query>index=zeek sourcetype=zeek:notice | stats count</query>
+          <query>index=nids_zeek source="*notice.log" | stats count</query>
           <earliest>$periode.earliest$</earliest>
           <latest>$periode.latest$</latest>
         </search>
@@ -54,7 +54,7 @@
       <title>Sources attaquantes distinctes</title>
       <single>
         <search>
-          <query>(index=suricata sourcetype=suricata:eve event_type=alert) OR (index=zeek sourcetype=zeek:notice) | eval attaquant=coalesce(src, src_ip) | stats dc(attaquant)</query>
+          <query>(index=nids_suricata event_type=alert) OR (index=nids_zeek source="*notice.log") | eval attaquant=coalesce(src, src_ip) | stats dc(attaquant)</query>
           <earliest>$periode.earliest$</earliest>
           <latest>$periode.latest$</latest>
         </search>
@@ -69,7 +69,7 @@
       <title>Alertes Suricata dans le temps, par sévérité</title>
       <chart>
         <search>
-          <query>index=suricata sourcetype=suricata:eve event_type=alert | eval severite="Sévérité ".severity | timechart count BY severite</query>
+          <query>index=nids_suricata event_type=alert | eval severite="Sévérité ".'alert.severity' | timechart count BY severite</query>
           <earliest>$periode.earliest$</earliest>
           <latest>$periode.latest$</latest>
         </search>
@@ -86,7 +86,7 @@
       <title>Top 10 signatures Suricata</title>
       <chart>
         <search>
-          <query>index=suricata sourcetype=suricata:eve event_type=alert | top limit=10 signature showperc=false</query>
+          <query>index=nids_suricata event_type=alert | top limit=10 signature showperc=false</query>
           <earliest>$periode.earliest$</earliest>
           <latest>$periode.latest$</latest>
         </search>
@@ -98,7 +98,7 @@
       <title>Notices Zeek par type</title>
       <chart>
         <search>
-          <query>index=zeek sourcetype=zeek:notice | stats count BY note | sort - count</query>
+          <query>index=nids_zeek source="*notice.log" | stats count BY note | sort - count</query>
           <earliest>$periode.earliest$</earliest>
           <latest>$periode.latest$</latest>
         </search>
@@ -136,7 +136,7 @@
       <title>Trafic par service (Zeek conn.log)</title>
       <chart>
         <search>
-          <query>index=zeek sourcetype=zeek:conn | eval service=coalesce(service, proto." ".dest_port) | top limit=10 service showperc=false</query>
+          <query>index=nids_zeek source="*conn.log" | eval service=coalesce(service, proto."/".dest_port) | top limit=10 service showperc=false</query>
           <earliest>$periode.earliest$</earliest>
           <latest>$periode.latest$</latest>
         </search>
@@ -147,7 +147,7 @@
       <title>Hôtes du réseau découverts (Zeek known_hosts)</title>
       <table>
         <search>
-          <query>index=zeek sourcetype=zeek:known_hosts | stats earliest(_time) AS premiere_vue BY host_ip | convert ctime(premiere_vue) | sort host_ip</query>
+          <query>index=nids_zeek source="*known_hosts.log" | stats earliest(_time) AS premiere_vue BY host_ip | convert ctime(premiere_vue) | sort host_ip</query>
           <earliest>$periode.earliest$</earliest>
           <latest>$periode.latest$</latest>
         </search>
@@ -162,7 +162,7 @@
       <title>Dernières alertes Suricata</title>
       <table>
         <search>
-          <query>index=suricata sourcetype=suricata:eve event_type=alert | table _time src_ip dest_ip dest_port proto signature severity | head 50</query>
+          <query>index=nids_suricata event_type=alert | table _time src_ip dest_ip dest_port proto signature severity | head 50</query>
           <earliest>$periode.earliest$</earliest>
           <latest>$periode.latest$</latest>
         </search>
@@ -176,7 +176,7 @@
       <title>Dernières notices Zeek</title>
       <table>
         <search>
-          <query>index=zeek sourcetype=zeek:notice | table _time note msg src sub | head 50</query>
+          <query>index=nids_zeek source="*notice.log" | table _time note msg src sub | head 50</query>
           <earliest>$periode.earliest$</earliest>
           <latest>$periode.latest$</latest>
         </search>

@@ -1,0 +1,1372 @@
+{
+  "uid": "soc-nids",
+  "title": "Supervision NIDS - Suricata & Zeek",
+  "description": "TP1 : alertes Suricata (index nids_suricata) et journaux Zeek (index nids_zeek), lus dans Splunk via l'API REST (plugin Infinity)",
+  "tags": [
+    "soc",
+    "nids",
+    "tp1"
+  ],
+  "timezone": "browser",
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "30s",
+  "schemaVersion": 41,
+  "version": 1,
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "10s",
+      "30s",
+      "1m",
+      "5m",
+      "15m"
+    ]
+  },
+  "templating": {
+    "list": [
+      {
+        "type": "textbox",
+        "name": "ip_source",
+        "label": "IP source",
+        "description": "IP de l'attaquant (* = toutes, joker accepté : 192.168.10.*)",
+        "query": "*",
+        "current": {
+          "text": "*",
+          "value": "*"
+        },
+        "options": [
+          {
+            "selected": true,
+            "text": "*",
+            "value": "*"
+          }
+        ],
+        "hide": 0
+      },
+      {
+        "type": "custom",
+        "name": "severite",
+        "label": "Sévérité Suricata",
+        "query": "Toutes : *,1 - Haute : 1,2 - Moyenne : 2,3 - Faible : 3",
+        "current": {
+          "text": "Toutes",
+          "value": "*"
+        },
+        "hide": 0,
+        "options": [
+          {
+            "text": "Toutes",
+            "value": "*",
+            "selected": true
+          },
+          {
+            "text": "1 - Haute",
+            "value": "1",
+            "selected": false
+          },
+          {
+            "text": "2 - Moyenne",
+            "value": "2",
+            "selected": false
+          },
+          {
+            "text": "3 - Faible",
+            "value": "3",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "type": "custom",
+        "name": "intervalle",
+        "label": "Intervalle",
+        "query": "1m,5m,15m,1h",
+        "current": {
+          "text": "5m",
+          "value": "5m"
+        },
+        "hide": 0,
+        "options": [
+          {
+            "text": "1m",
+            "value": "1m",
+            "selected": false
+          },
+          {
+            "text": "5m",
+            "value": "5m",
+            "selected": true
+          },
+          {
+            "text": "15m",
+            "value": "15m",
+            "selected": false
+          },
+          {
+            "text": "1h",
+            "value": "1h",
+            "selected": false
+          }
+        ]
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "soc"
+      ],
+      "asDropdown": true,
+      "title": "Tableaux de bord SOC",
+      "includeVars": true,
+      "keepTime": true
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Vue d'ensemble",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Alertes Suricata",
+      "description": "",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "data": "",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search index=nids_suricata event_type=alert alert.severity=$severite src_ip=\"$ip_source\" | stats count AS total"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "total",
+              "text": "Alertes Suricata",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Alertes haute sévérité",
+      "description": "Alertes Suricata de sévérité 1 (injection SQL, outil d'attaque web...)",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "data": "",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search index=nids_suricata event_type=alert alert.severity=1 src_ip=\"$ip_source\" | stats count AS total"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "total",
+              "text": "Alertes haute sévérité",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 10
+              }
+            ]
+          },
+          "unit": "none",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Notices Zeek",
+      "description": "",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "data": "",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search index=nids_zeek source=\"*notice.log\" src=\"$ip_source\" | stats count AS total"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "total",
+              "text": "Notices Zeek",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "purple",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "IP sources distinctes",
+      "description": "",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "data": "",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search (index=nids_suricata event_type=alert alert.severity=$severite src_ip=\"$ip_source\") OR (index=nids_zeek source=\"*notice.log\" src=\"$ip_source\") | eval ip=coalesce(src_ip, src) | stats dc(ip) AS total"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "total",
+              "text": "IP sources distinctes",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "orange",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Alertes Suricata par sévérité",
+      "description": "",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 16,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "data": "",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search index=nids_suricata event_type=alert alert.severity=$severite src_ip=\"$ip_source\" | timechart span=$intervalle count(eval('alert.severity'=1)) AS \"Haute (1)\" count(eval('alert.severity'=2)) AS \"Moyenne (2)\" count(eval('alert.severity'>=3)) AS \"Faible (3)\""
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "_time",
+              "text": "Temps",
+              "type": "timestamp"
+            },
+            {
+              "selector": "Haute (1)",
+              "text": "Haute (1)",
+              "type": "number"
+            },
+            {
+              "selector": "Moyenne (2)",
+              "text": "Moyenne (2)",
+              "type": "number"
+            },
+            {
+              "selector": "Faible (3)",
+              "text": "Faible (3)",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "unit": "none",
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Haute (1)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Moyenne (2)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Faible (3)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "piechart",
+      "title": "Connexions Zeek par service",
+      "description": "conn.log : services applicatifs détectés par Zeek",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 5,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "data": "",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search index=nids_zeek source=\"*conn.log\" | eval service=coalesce(service, proto.\"/\".'id.resp_p') | top limit=8 service showperc=false"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "service",
+              "text": "service",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Nombre",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "pieType": "donut",
+        "displayLabels": [
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "values": [
+            "value"
+          ]
+        },
+        "reduceOptions": {
+          "calcs": [],
+          "fields": "",
+          "values": true
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "row",
+      "title": "Détections",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 9,
+      "type": "bargauge",
+      "title": "Top 10 signatures Suricata",
+      "description": "",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "data": "",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search index=nids_suricata event_type=alert alert.severity=$severite src_ip=\"$ip_source\" | stats count BY alert.signature | sort - count | head 10 | rename alert.signature AS signature"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "signature",
+              "text": "Signature",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Nombre",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "continuous-YlRd"
+          },
+          "unit": "none",
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "left",
+        "reduceOptions": {
+          "calcs": [],
+          "fields": "",
+          "values": true
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "bargauge",
+      "title": "Top 10 IP sources",
+      "description": "Alertes Suricata et notices Zeek cumulées",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "data": "",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search (index=nids_suricata event_type=alert alert.severity=$severite src_ip=\"$ip_source\") OR (index=nids_zeek source=\"*notice.log\" src=\"$ip_source\") | eval ip=coalesce(src_ip, src) | stats count BY ip | sort - count | head 10"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "ip",
+              "text": "IP source",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Nombre",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "continuous-YlRd"
+          },
+          "unit": "none",
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "left",
+        "reduceOptions": {
+          "calcs": [],
+          "fields": "",
+          "values": true
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Requêtes HTTP suspectes (Zeek http.log)",
+      "description": "",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "data": "",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search index=nids_zeek source=\"*http.log\" id.orig_h=\"$ip_source\" | eval suspect=case(match(user_agent, \"(?i)nikto|sqlmap|nmap|gobuster|dirbuster|hydra\"), \"Outil d'attaque\", match(uri, \"(?i)union.*select|%27|'|<script|\\.\\./\"), \"Injection / traversal\") | where isnotnull(suspect) | sort - _time | head 100 | eval heure=strftime(_time, \"%Y-%m-%d %H:%M:%S\") | rename id.orig_h AS source id.resp_h AS cible status_code AS code | table heure source cible method uri code user_agent suspect"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "heure",
+              "text": "Heure",
+              "type": "string"
+            },
+            {
+              "selector": "source",
+              "text": "Source",
+              "type": "string"
+            },
+            {
+              "selector": "cible",
+              "text": "Cible",
+              "type": "string"
+            },
+            {
+              "selector": "method",
+              "text": "Méthode",
+              "type": "string"
+            },
+            {
+              "selector": "uri",
+              "text": "URI",
+              "type": "string"
+            },
+            {
+              "selector": "code",
+              "text": "Code",
+              "type": "number"
+            },
+            {
+              "selector": "user_agent",
+              "text": "User-Agent",
+              "type": "string"
+            },
+            {
+              "selector": "suspect",
+              "text": "Type",
+              "type": "string"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "Notices Zeek",
+      "description": "",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "data": "",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search index=nids_zeek source=\"*notice.log\" src=\"$ip_source\" | sort - _time | head 100 | eval heure=strftime(_time, \"%Y-%m-%d %H:%M:%S\") | table heure note src msg sub"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "heure",
+              "text": "Heure",
+              "type": "string"
+            },
+            {
+              "selector": "note",
+              "text": "Notice",
+              "type": "string"
+            },
+            {
+              "selector": "src",
+              "text": "Source",
+              "type": "string"
+            },
+            {
+              "selector": "msg",
+              "text": "Message",
+              "type": "string"
+            },
+            {
+              "selector": "sub",
+              "text": "Détail",
+              "type": "string"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "table",
+      "title": "Dernières alertes Suricata",
+      "description": "",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 31,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "data": "",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search index=nids_suricata event_type=alert alert.severity=$severite src_ip=\"$ip_source\" | sort - _time | head 100 | eval heure=strftime(_time, \"%Y-%m-%d %H:%M:%S\") | rename alert.signature_id AS sid alert.signature AS signature alert.severity AS sev | table heure src_ip dest_ip dest_port sid signature sev"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "heure",
+              "text": "Heure",
+              "type": "string"
+            },
+            {
+              "selector": "src_ip",
+              "text": "Source",
+              "type": "string"
+            },
+            {
+              "selector": "dest_ip",
+              "text": "Cible",
+              "type": "string"
+            },
+            {
+              "selector": "dest_port",
+              "text": "Port",
+              "type": "number"
+            },
+            {
+              "selector": "sid",
+              "text": "SID",
+              "type": "number"
+            },
+            {
+              "selector": "signature",
+              "text": "Signature",
+              "type": "string"
+            },
+            {
+              "selector": "sev",
+              "text": "Sévérité",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    }
+  ]
+}

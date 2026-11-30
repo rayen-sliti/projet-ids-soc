@@ -1,63 +1,73 @@
 # =============================================================================
-# Règles personnalisées - TP1 NIDS
+# Règles locales Suricata - TP1 NIDS (/etc/suricata/rules/local.rules)
 # Réseau surveillé : $HOME_NET = 192.168.10.0/24
+# Kali (attaquant) : 192.168.10.10 - Serveur cible : 192.168.10.20
 #
-# Plage de SID locale : 1000001 - 1999999
-#   10000xx : ICMP
-#   10001xx : scans de ports (Nmap)
-#   10002xx : brute force / services d'administration
-#   10003xx : attaques web
-#   10004xx : outils d'attaque (User-Agent)
-#   10005xx : politique / divers
+# SID 1000001-1000003 : les trois règles imposées par l'énoncé (section 4.2 A)
+# SID 1000010-1000061 : règles complémentaires
+#   100001x : ICMP                     100004x : attaques web
+#   100002x : scans furtifs / UDP      100005x : outils d'attaque (User-Agent)
+#   100003x : brute force / services   100006x : politique
 #
-# La source est « any » et non $EXTERNAL_NET : dans le labo, la machine
-# attaquante (ex. Kali) peut se trouver dans 192.168.10.0/24.
+# Chaque règle porte sa technique MITRE ATT&CK (metadata: mitre_technique_id),
+# reprise dans eve.json (alert.metadata) et donc dans Splunk.
+#
+# La source est « any » et non $EXTERNAL_NET : la Kali est dans HOME_NET.
 # =============================================================================
+
+# -----------------------------------------------------------------------------
+# Règles imposées par l'énoncé
+# -----------------------------------------------------------------------------
+# Règle 1 : Détection d'un balayage de ports SYN vers HOME_NET
+alert tcp any any -> $HOME_NET any (msg:"LOCAL NIDS - Balayage SYN Nmap detecte"; flags:S; threshold:type both, track by_src, count 20, seconds 5; classtype:attempted-recon; metadata:mitre_tactic_id TA0007, mitre_technique_id T1046; sid:1000001; rev:1;)
+
+# Règle 2 : Détection du User-Agent d'outils d'audit/attaque Web (Nikto / sqlmap)
+alert http any any -> $HOME_NET any (msg:"LOCAL NIDS - Outil d'attaque Web detecte (User-Agent)"; http.user_agent; content:"Nikto"; nocase; classtype:web-application-attack; metadata:mitre_tactic_id TA0043, mitre_technique_id T1595.002; sid:1000002; rev:1;)
+
+# Règle 3 : Tentative d'injection SQL dans une requête HTTP
+alert http any any -> $HOME_NET any (msg:"LOCAL NIDS - Tentative d'injection SQL HTTP"; http.uri; content:"UNION"; nocase; content:"SELECT"; nocase; distance:0; classtype:web-application-attack; metadata:mitre_tactic_id TA0001, mitre_technique_id T1190; sid:1000003; rev:1;)
 
 # -----------------------------------------------------------------------------
 # ICMP
 # -----------------------------------------------------------------------------
-alert icmp any any -> $HOME_NET any (msg:"TP1 ICMP Ping (echo request) vers le reseau surveille"; itype:8; classtype:misc-activity; sid:1000001; rev:1;)
-alert icmp any any -> $HOME_NET any (msg:"TP1 ICMP Ping de grande taille (possible ping of death / tunnel)"; itype:8; dsize:>1000; classtype:attempted-dos; sid:1000002; rev:1;)
-alert icmp any any -> $HOME_NET any (msg:"TP1 ICMP Ping sweep (balayage d'hotes)"; itype:8; threshold:type threshold, track by_src, count 10, seconds 5; classtype:network-scan; sid:1000003; rev:1;)
+alert icmp any any -> $HOME_NET any (msg:"LOCAL NIDS - Ping ICMP vers le reseau surveille"; itype:8; classtype:misc-activity; metadata:mitre_tactic_id TA0007, mitre_technique_id T1018; sid:1000010; rev:1;)
+alert icmp any any -> $HOME_NET any (msg:"LOCAL NIDS - Ping ICMP de grande taille"; itype:8; dsize:>1000; classtype:attempted-dos; metadata:mitre_tactic_id TA0040, mitre_technique_id T1498; sid:1000011; rev:1;)
+alert icmp any any -> $HOME_NET any (msg:"LOCAL NIDS - Ping sweep (balayage d'hotes)"; itype:8; threshold:type threshold, track by_src, count 10, seconds 5; classtype:network-scan; metadata:mitre_tactic_id TA0007, mitre_technique_id T1018; sid:1000012; rev:1;)
 
 # -----------------------------------------------------------------------------
-# Scans de ports (Nmap)
+# Scans furtifs et UDP (le scan SYN est couvert par la règle imposée 1000001)
 # -----------------------------------------------------------------------------
-alert tcp any any -> $HOME_NET any (msg:"TP1 SCAN Nmap SYN scan (rafale de SYN)"; flow:stateless; flags:S,12; threshold:type threshold, track by_src, count 20, seconds 5; classtype:network-scan; sid:1000101; rev:1;)
-alert tcp any any -> $HOME_NET any (msg:"TP1 SCAN Nmap XMAS scan (FIN+PSH+URG)"; flow:stateless; flags:FPU,12; classtype:network-scan; sid:1000102; rev:1;)
-alert tcp any any -> $HOME_NET any (msg:"TP1 SCAN Nmap NULL scan (aucun flag)"; flow:stateless; flags:0; ack:0; classtype:network-scan; sid:1000103; rev:1;)
-alert tcp any any -> $HOME_NET any (msg:"TP1 SCAN Nmap FIN scan"; flow:stateless; flags:F,12; ack:0; classtype:network-scan; sid:1000104; rev:1;)
-alert udp any any -> $HOME_NET any (msg:"TP1 SCAN UDP scan (rafale de paquets UDP)"; threshold:type threshold, track by_src, count 30, seconds 5; classtype:network-scan; sid:1000105; rev:1;)
+alert tcp any any -> $HOME_NET any (msg:"LOCAL NIDS - Scan Nmap XMAS (FIN+PSH+URG)"; flow:stateless; flags:FPU,12; classtype:network-scan; metadata:mitre_tactic_id TA0007, mitre_technique_id T1046; sid:1000020; rev:1;)
+alert tcp any any -> $HOME_NET any (msg:"LOCAL NIDS - Scan Nmap NULL (aucun flag)"; flow:stateless; flags:0; ack:0; classtype:network-scan; metadata:mitre_tactic_id TA0007, mitre_technique_id T1046; sid:1000021; rev:1;)
+alert tcp any any -> $HOME_NET any (msg:"LOCAL NIDS - Scan Nmap FIN"; flow:stateless; flags:F,12; ack:0; classtype:network-scan; metadata:mitre_tactic_id TA0007, mitre_technique_id T1046; sid:1000022; rev:1;)
+alert udp any any -> $HOME_NET any (msg:"LOCAL NIDS - Scan UDP (rafale de paquets)"; threshold:type threshold, track by_src, count 30, seconds 5; classtype:network-scan; metadata:mitre_tactic_id TA0007, mitre_technique_id T1046; sid:1000023; rev:1;)
 
 # -----------------------------------------------------------------------------
 # Brute force et services d'administration
 # -----------------------------------------------------------------------------
-alert tcp any any -> $HOME_NET 22 (msg:"TP1 BRUTEFORCE SSH - tentatives de connexion repetees"; flow:to_server; flags:S,12; detection_filter:track by_src, count 5, seconds 60; classtype:attempted-admin; sid:1000201; rev:1;)
-alert tcp $HOME_NET 21 -> any any (msg:"TP1 BRUTEFORCE FTP - echecs de login repetes (530)"; flow:from_server,established; content:"530 "; depth:4; detection_filter:track by_dst, count 5, seconds 60; classtype:attempted-admin; sid:1000202; rev:1;)
-alert tcp any any -> $HOME_NET 23 (msg:"TP1 POLICY Connexion Telnet (protocole en clair)"; flow:to_server; flags:S,12; classtype:policy-violation; sid:1000203; rev:1;)
-alert tcp any any -> $HOME_NET 3389 (msg:"TP1 BRUTEFORCE RDP - connexions repetees"; flow:to_server; flags:S,12; detection_filter:track by_src, count 10, seconds 60; classtype:attempted-admin; sid:1000204; rev:1;)
+alert tcp any any -> $HOME_NET 22 (msg:"LOCAL NIDS - Force brute SSH (connexions repetees)"; flow:to_server; flags:S,12; detection_filter:track by_src, count 5, seconds 60; classtype:attempted-admin; metadata:mitre_tactic_id TA0006, mitre_technique_id T1110; sid:1000030; rev:1;)
+alert tcp $HOME_NET 21 -> any any (msg:"LOCAL NIDS - Force brute FTP (echecs 530 repetes)"; flow:from_server,established; content:"530 "; depth:4; detection_filter:track by_dst, count 5, seconds 60; classtype:attempted-admin; metadata:mitre_tactic_id TA0006, mitre_technique_id T1110; sid:1000031; rev:1;)
+alert tcp any any -> $HOME_NET 23 (msg:"LOCAL NIDS - Connexion Telnet (protocole en clair)"; flow:to_server; flags:S,12; classtype:policy-violation; metadata:mitre_tactic_id TA0008, mitre_technique_id T1021; sid:1000032; rev:1;)
+alert tcp any any -> $HOME_NET 3389 (msg:"LOCAL NIDS - Force brute RDP (connexions repetees)"; flow:to_server; flags:S,12; detection_filter:track by_src, count 10, seconds 60; classtype:attempted-admin; metadata:mitre_tactic_id TA0006, mitre_technique_id T1110; sid:1000033; rev:1;)
 
 # -----------------------------------------------------------------------------
-# Attaques web
+# Attaques web (UNION SELECT est couvert par la règle imposée 1000003)
 # -----------------------------------------------------------------------------
-alert http any any -> $HOME_NET any (msg:"TP1 WEB Injection SQL - UNION SELECT dans l'URI"; flow:established,to_server; http.uri; content:"union"; nocase; content:"select"; nocase; distance:0; classtype:web-application-attack; sid:1000301; rev:1;)
-alert http any any -> $HOME_NET any (msg:"TP1 WEB Injection SQL - tautologie OR 1=1"; flow:established,to_server; http.uri; pcre:"/'\s*or\s*'?\d+'?\s*=\s*'?\d+/i"; classtype:web-application-attack; sid:1000302; rev:1;)
-alert http any any -> $HOME_NET any (msg:"TP1 WEB XSS - balise script dans l'URI"; flow:established,to_server; http.uri; content:"<script"; nocase; classtype:web-application-attack; sid:1000303; rev:1;)
-alert http any any -> $HOME_NET any (msg:"TP1 WEB Directory traversal (../)"; flow:established,to_server; http.uri.raw; content:"../"; classtype:web-application-attack; sid:1000304; rev:1;)
-alert http any any -> $HOME_NET any (msg:"TP1 WEB Acces a /etc/passwd"; flow:established,to_server; http.uri; content:"/etc/passwd"; nocase; classtype:web-application-attack; sid:1000305; rev:1;)
-alert http any any -> $HOME_NET any (msg:"TP1 WEB Injection de commande dans l'URI"; flow:established,to_server; http.uri; pcre:"/(\;|\||\$\()\s*(id|whoami|uname|cat|ls|wget|curl|nc)\b/i"; classtype:web-application-attack; sid:1000306; rev:1;)
+alert http any any -> $HOME_NET any (msg:"LOCAL NIDS - Injection SQL tautologie OR 1=1"; flow:established,to_server; http.uri; pcre:"/'\s*or\s*'?\d+'?\s*=\s*'?\d+/i"; classtype:web-application-attack; metadata:mitre_tactic_id TA0001, mitre_technique_id T1190; sid:1000040; rev:1;)
+alert http any any -> $HOME_NET any (msg:"LOCAL NIDS - XSS balise script dans l'URI"; flow:established,to_server; http.uri; content:"<script"; nocase; classtype:web-application-attack; metadata:mitre_tactic_id TA0001, mitre_technique_id T1189; sid:1000041; rev:1;)
+alert http any any -> $HOME_NET any (msg:"LOCAL NIDS - Directory traversal (../)"; flow:established,to_server; http.uri.raw; content:"../"; classtype:web-application-attack; metadata:mitre_tactic_id TA0001, mitre_technique_id T1190; sid:1000042; rev:1;)
+alert http any any -> $HOME_NET any (msg:"LOCAL NIDS - Acces a /etc/passwd"; flow:established,to_server; http.uri; content:"/etc/passwd"; nocase; classtype:web-application-attack; metadata:mitre_tactic_id TA0001, mitre_technique_id T1190; sid:1000043; rev:1;)
+alert http any any -> $HOME_NET any (msg:"LOCAL NIDS - Injection de commande dans l'URI"; flow:established,to_server; http.uri; pcre:"/(\;|\||\$\()\s*(id|whoami|uname|cat|ls|wget|curl|nc)\b/i"; classtype:web-application-attack; metadata:mitre_tactic_id TA0002, mitre_technique_id T1059; sid:1000044; rev:1;)
 
 # -----------------------------------------------------------------------------
-# Outils d'attaque reconnus par leur User-Agent
+# Outils d'attaque (Nikto est couvert par la règle imposée 1000002)
 # -----------------------------------------------------------------------------
-alert http any any -> $HOME_NET any (msg:"TP1 TOOL Scanner Nikto"; flow:established,to_server; http.user_agent; content:"Nikto"; nocase; classtype:web-application-activity; sid:1000401; rev:1;)
-alert http any any -> $HOME_NET any (msg:"TP1 TOOL sqlmap"; flow:established,to_server; http.user_agent; content:"sqlmap"; nocase; classtype:web-application-attack; sid:1000402; rev:1;)
-alert http any any -> $HOME_NET any (msg:"TP1 TOOL Nmap Scripting Engine (NSE)"; flow:established,to_server; http.user_agent; content:"Nmap Scripting Engine"; nocase; classtype:attempted-recon; sid:1000403; rev:1;)
-alert http any any -> $HOME_NET any (msg:"TP1 TOOL Gobuster / Dirbuster (enumeration de repertoires)"; flow:established,to_server; http.user_agent; pcre:"/(gobuster|dirbuster)/i"; classtype:attempted-recon; sid:1000404; rev:1;)
+alert http any any -> $HOME_NET any (msg:"LOCAL NIDS - Outil sqlmap detecte (User-Agent)"; flow:established,to_server; http.user_agent; content:"sqlmap"; nocase; classtype:web-application-attack; metadata:mitre_tactic_id TA0001, mitre_technique_id T1190; sid:1000050; rev:1;)
+alert http any any -> $HOME_NET any (msg:"LOCAL NIDS - Nmap Scripting Engine detecte (User-Agent)"; flow:established,to_server; http.user_agent; content:"Nmap Scripting Engine"; nocase; classtype:attempted-recon; metadata:mitre_tactic_id TA0043, mitre_technique_id T1595.002; sid:1000051; rev:1;)
+alert http any any -> $HOME_NET any (msg:"LOCAL NIDS - Enumeration de repertoires Gobuster/Dirbuster"; flow:established,to_server; http.user_agent; pcre:"/(gobuster|dirbuster)/i"; classtype:attempted-recon; metadata:mitre_tactic_id TA0043, mitre_technique_id T1595.003; sid:1000052; rev:1;)
 
 # -----------------------------------------------------------------------------
 # Politique / divers
 # -----------------------------------------------------------------------------
-alert ftp any any -> $HOME_NET 21 (msg:"TP1 POLICY Login FTP anonyme"; flow:established,to_server; content:"USER"; nocase; depth:4; content:"anonymous"; nocase; distance:1; classtype:policy-violation; sid:1000501; rev:1;)
-alert dns $HOME_NET any -> any any (msg:"TP1 DNS Requete vers un domaine .onion"; dns.query; content:".onion"; nocase; endswith; classtype:policy-violation; sid:1000502; rev:1;)
+alert ftp any any -> $HOME_NET 21 (msg:"LOCAL NIDS - Login FTP anonyme"; flow:established,to_server; content:"USER"; nocase; depth:4; content:"anonymous"; nocase; distance:1; classtype:policy-violation; metadata:mitre_tactic_id TA0001, mitre_technique_id T1078.001; sid:1000060; rev:1;)
+alert dns $HOME_NET any -> any any (msg:"LOCAL NIDS - Requete DNS vers un domaine .onion"; dns.query; content:".onion"; nocase; endswith; classtype:policy-violation; metadata:mitre_tactic_id TA0011, mitre_technique_id T1090.003; sid:1000061; rev:1;)

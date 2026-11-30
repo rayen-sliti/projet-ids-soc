@@ -5,12 +5,16 @@
 #
 # À lancer en root sur une machine de TEST du labo (agent Wazuh installé).
 # Toutes les modifications sont inoffensives et annulées à la fin :
-#   - utilisateur tp2-test (sans mot de passe, connexion impossible)  -> 100210
-#   - fichier /etc/sudoers.d/tp2-test (commentaire seulement)        -> 100211
-#   - /root/.ssh/authorized_keys2 avec une clé factice invalide       -> 100212
+#   - utilisateur tp2-test (sans mot de passe, connexion impossible)  -> 100102
+#   - fichier /etc/sudoers.d/tp2-test (commentaire seulement)        -> 100105
+#   - /root/.ssh/authorized_keys2 avec une clé factice invalide       -> 100106
 #     (seulement si ce fichier n'existe pas déjà)
-#   - fichier /etc/cron.d/tp2-test (commentaire seulement)           -> 100213
-#   - script PHP inoffensif dans /var/www/html                       -> 100222
+#   - fichier /etc/cron.d/tp2-test (commentaire seulement)           -> 100107
+#   - script PHP inoffensif dans /var/www/html                       -> 100101
+#
+# Note : l'énoncé S4 crée l'utilisateur « backdoor » et modifie /etc/sudoers.
+# Ce script emploie un nom dédié (tp2-test) et /etc/sudoers.d/ (inclus par
+# /etc/sudoers), plus sûrs et nettoyables, qui déclenchent les mêmes règles.
 #
 # Usage : sudo ./hids-tests.sh [--no-cleanup]
 #   --no-cleanup : laisse les fichiers en place (nettoyage : sudo ./hids-tests.sh --cleanup)
@@ -64,11 +68,11 @@ read -r -p "Créer les modifications de test sur cette machine du labo ? [o/N] "
 [[ "$rep" =~ ^[oOyY]$ ]] || exit 0
 
 info "Simulation de persistance"
-step "Création de l'utilisateur $TEST_USER (règle 100210)"
+step "Création de l'utilisateur $TEST_USER (règle 100102)"
 id "$TEST_USER" >/dev/null 2>&1 || useradd -m -s /usr/sbin/nologin "$TEST_USER"
 sleep 2
 
-step "Ajout de $SUDOERS_FILE, commentaire seul (règle 100211)"
+step "Ajout de $SUDOERS_FILE, commentaire seul (règle 100105)"
 printf '# TP2 HIDS - fichier de test, aucun droit accordé\n' > "$SUDOERS_FILE"
 chmod 0440 "$SUDOERS_FILE"
 visudo -cf "$SUDOERS_FILE" >/dev/null || { rm -f "$SUDOERS_FILE"; die "Fichier sudoers de test invalide"; }
@@ -76,19 +80,19 @@ visudo -cf "$SUDOERS_FILE" >/dev/null || { rm -f "$SUDOERS_FILE"; die "Fichier s
 if [[ -e "$KEY_FILE" ]]; then
   warn "$KEY_FILE existe déjà : test de clé SSH ignoré pour ne pas le modifier"
 else
-  step "Clé SSH factice (invalide, inutilisable) dans $KEY_FILE (règle 100212)"
+  step "Clé SSH factice (invalide, inutilisable) dans $KEY_FILE (règle 100106)"
   [[ -d /root/.ssh ]] || warn "/root/.ssh n'existait pas : l'alerte n'arrivera qu'au prochain scan FIM"
   install -d -m 700 /root/.ssh
   printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINVALIDETP2TESTKEYNOTUSABLE %s\n' "$KEY_MARK" > "$KEY_FILE"
   chmod 600 "$KEY_FILE"
 fi
 
-step "Ajout de $CRON_FILE, commentaire seul (règle 100213)"
+step "Ajout de $CRON_FILE, commentaire seul (règle 100107)"
 printf '# TP2 HIDS - fichier de test, aucune tâche planifiée\n' > "$CRON_FILE"
 chmod 0644 "$CRON_FILE"
 
 if [[ -d "$WEB_DIR" ]]; then
-  step "Dépôt d'un script PHP inoffensif dans $WEB_DIR (règle 100222)"
+  step "Dépôt d'un script PHP inoffensif dans $WEB_DIR (règle 100101)"
   printf '<?php echo "TP2 HIDS - fichier de test FIM"; ?>\n' > "$WEB_FILE"
 else
   warn "$WEB_DIR absent : test webshell ignoré (pas de serveur web)"

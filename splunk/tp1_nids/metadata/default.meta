@@ -1,6 +1,6 @@
 # Partage des objets de l'application : lisibles par tous, modifiables par admin.
 # Les sourcetypes et alias de champs sont exportés à tout Splunk (export = system),
-# pour pouvoir chercher index=suricata / index=zeek depuis l'app Search.
+# pour pouvoir chercher index=nids_suricata / index=nids_zeek depuis l'app Search.
 []
 access = read : [ * ], write : [ admin ]
 export = system

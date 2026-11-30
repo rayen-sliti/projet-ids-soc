@@ -1,0 +1,35 @@
+# =============================================================================
+# Datasource « Splunk (Infinity) » : API REST de Splunk via le plugin Infinity
+#
+# Chaque panneau envoie une recherche SPL en POST sur /services/search/jobs
+# avec exec_mode=oneshot et output_mode=json : Splunk exécute la recherche et
+# renvoie directement {"results": [...]}, que Infinity transforme en table.
+# La période du sélecteur de temps de Grafana est passée en earliest_time /
+# latest_time (secondes Unix).
+#
+# Les valeurs ${...} viennent de l'environnement de Grafana (.env avec
+# Docker, /etc/default/grafana-server en installation native).
+# =============================================================================
+apiVersion: 1
+
+datasources:
+  - name: Splunk (Infinity)
+    uid: splunk-infinity
+    type: yesoreyeram-infinity-datasource
+    access: proxy
+    isDefault: true
+    editable: false
+    url: ${SPLUNK_URL}
+    basicAuth: true
+    basicAuthUser: ${SPLUNK_USER}
+    jsonData:
+      auth_method: basicAuth
+      # Infinity n'envoie les identifiants qu'aux hôtes listés ici
+      allowedHosts:
+        - ${SPLUNK_URL}
+      # Certificat auto-signé de Splunk sur 8089 (labo). En production :
+      # tlsAuthWithCACert: true et le certificat de l'autorité dans secureJsonData.
+      tlsSkipVerify: true
+      timeoutInSeconds: 120
+    secureJsonData:
+      basicAuthPassword: ${SPLUNK_PASSWORD}

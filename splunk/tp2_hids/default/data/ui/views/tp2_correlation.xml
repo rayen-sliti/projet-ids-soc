@@ -149,7 +149,7 @@
       <title>Intégrité des fichiers (FIM)</title>
       <table>
         <search>
-          <query>`tp2_hids` "rule.groups{}"=syscheck | table _time dest_host file_path syscheck.event rule_id signature | head 50</query>
+          <query>`tp2_hids` rule.groups="syscheck" | table _time dest_host file_path syscheck.event rule_id signature | head 50</query>
           <earliest>$periode.earliest$</earliest>
           <latest>$periode.latest$</latest>
         </search>

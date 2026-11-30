@@ -1,6 +1,7 @@
 ##! =============================================================================
 ##! Zeek - configuration locale TP1 NIDS
-##! Réseau surveillé : 192.168.10.0/24 - interface de capture : eth0
+##! Réseau surveillé : 192.168.10.0/24 - interface de capture : eth0 (sans IP)
+##! Sonde NIDS : eth1 = 192.168.20.11 (réseau de gestion SOC)
 ##!
 ##! Installation :
 ##!   sudo cp zeek/local.zeek /opt/zeek/share/zeek/site/local.zeek
@@ -20,10 +21,6 @@
 # -----------------------------------------------------------------------------
 redef Site::local_nets += { 192.168.10.0/24 };
 
-# Logs au format JSON (ingestion Splunk / Grafana)
-@load policy/tuning/json-logs.zeek
-
-@load tuning/defaults
 @load misc/loaded-scripts
 @load misc/stats
 
@@ -52,7 +49,12 @@ redef SSH::password_guesses_limit = 5;
 redef SSH::guessing_timeout = 5 mins;
 
 # Injections SQL HTTP (HTTP::SQL_Injection_Attacker / _Victim) - seuil abaissé
+# (script renommé detect-sql-injection à partir de Zeek 8.0)
+@if ( Version::at_least("8.0") )
+@load protocols/http/detect-sql-injection
+@else
 @load protocols/http/detect-sqli
+@endif
 redef HTTP::sqli_requests_threshold = 5.0;
 
 # FTP : commandes SITE EXEC suspectes
@@ -79,7 +81,8 @@ module TP1;
 
 export {
 	redef enum Notice::Type += {
-		## Une source a sondé de nombreux ports (scan Nmap)
+		## Plus de 15 connexions TCP échouées (S0 ou REJ) en 30 s depuis une
+		## même source : balayage de ports (exigence de l'énoncé, 4.2 B)
 		Port_Scan,
 		## Une source a envoyé des pings à de nombreux hôtes
 		Ping_Sweep,
@@ -95,12 +98,15 @@ export {
 		DNS_Onion_Query,
 	};
 
-	## Nombre de couples hôte:port distincts sondés avant l'alerte de scan
-	const scan_port_threshold = 20.0 &redef;
+	## Alerte quand une source dépasse ce nombre de connexions échouées...
+	const failed_conn_limit = 15 &redef;
+	## ... sur cette fenêtre
+	const failed_conn_window = 30 secs &redef;
+
 	## Nombre d'hôtes distincts pingés avant l'alerte de ping sweep
 	const sweep_host_threshold = 10.0 &redef;
-	## Fenêtre d'observation des scans et des ping sweeps
-	const scan_interval = 5 mins &redef;
+	## Fenêtre d'observation des ping sweeps
+	const sweep_interval = 5 mins &redef;
 
 	## Outils d'attaque reconnus par leur User-Agent
 	const attack_tool_agents = /nikto|sqlmap|nmap|gobuster|dirbuster|wpscan|hydra|masscan|zgrab/i &redef;
@@ -108,30 +114,12 @@ export {
 	const web_attack_uri = /\.\.\/|\/etc\/passwd|<script|(;|\||\$\()[[:space:]]*(id|whoami|uname|cat|ls|wget|curl|nc)/i &redef;
 }
 
-# --- Scan de ports et ping sweep (SumStats) ----------------------------------
+# --- Ping sweep (SumStats) ----------------------------------------------------
 event zeek_init()
 	{
-	local r_scan = SumStats::Reducer($stream="tp1.scan", $apply=set(SumStats::UNIQUE));
-	SumStats::create([$name="tp1-port-scan",
-	                  $epoch=scan_interval,
-	                  $reducers=set(r_scan),
-	                  $threshold_val(key: SumStats::Key, result: SumStats::Result) =
-	                  	{
-	                  	return result["tp1.scan"]$unique + 0.0;
-	                  	},
-	                  $threshold=scan_port_threshold,
-	                  $threshold_crossed(key: SumStats::Key, result: SumStats::Result) =
-	                  	{
-	                  	NOTICE([$note=Port_Scan,
-	                  	        $src=key$host,
-	                  	        $msg=fmt("%s a sondé au moins %d ports distincts en %s",
-	                  	                 key$host, result["tp1.scan"]$unique, scan_interval),
-	                  	        $identifier=cat(key$host)]);
-	                  	}]);
-
 	local r_sweep = SumStats::Reducer($stream="tp1.sweep", $apply=set(SumStats::UNIQUE));
 	SumStats::create([$name="tp1-ping-sweep",
-	                  $epoch=scan_interval,
+	                  $epoch=sweep_interval,
 	                  $reducers=set(r_sweep),
 	                  $threshold_val(key: SumStats::Key, result: SumStats::Result) =
 	                  	{
@@ -143,23 +131,55 @@ event zeek_init()
 	                  	NOTICE([$note=Ping_Sweep,
 	                  	        $src=key$host,
 	                  	        $msg=fmt("%s a pingé au moins %d hôtes distincts en %s",
-	                  	                 key$host, result["tp1.sweep"]$unique, scan_interval),
+	                  	                 key$host, result["tp1.sweep"]$unique, sweep_interval),
 	                  	        $identifier=cat(key$host)]);
 	                  	}]);
 	}
 
-# Connexions TCP vers le réseau local qui n'aboutissent pas (SYN sans réponse,
-# rejet, reset) : comptées par source pour détecter un scan.
-event Conn::log_conn(rec: Conn::Info)
+# --- Connexions échouées : balayage de ports ---------------------------------
+# Chaque tentative TCP vers le réseau surveillé qui échoue est horodatée pour
+# sa source, au moment même de l'échec (et non à l'écriture de conn.log) :
+#   connection_rejected : SYN suivi d'un RST      -> état REJ dans conn.log
+#   connection_attempt  : SYN resté sans réponse  -> état S0 dans conn.log
+# Fenêtre glissante : dès que plus de 15 échecs tiennent dans les 30 dernières
+# secondes, une notice TP1::Port_Scan est émise (une par source et par heure,
+# grâce à $identifier et à la suppression par défaut du framework Notice).
+global failed_times: table[addr] of vector of time &read_expire = 5 mins;
+
+function count_failed_connection(c: connection)
 	{
-	if ( rec$proto != tcp || rec$id$resp_h !in Site::local_nets )
+	if ( c$id$resp_h !in Site::local_nets )
 		return;
 
-	if ( ! rec?$conn_state || rec$conn_state == "SF" )
-		return;
+	local src = c$id$orig_h;
+	local now = network_time();
+	local recent: vector of time = vector();
 
-	SumStats::observe("tp1.scan", [$host=rec$id$orig_h],
-	                  [$str=fmt("%s:%s", rec$id$resp_h, rec$id$resp_p)]);
+	if ( src in failed_times )
+		for ( i in failed_times[src] )
+			if ( now - failed_times[src][i] <= failed_conn_window )
+				recent += failed_times[src][i];
+
+	recent += now;
+	failed_times[src] = recent;
+
+	if ( |recent| > failed_conn_limit )
+		NOTICE([$note=Port_Scan,
+		        $src=src,
+		        $msg=fmt("%s : plus de %d connexions échouées (S0/REJ) en %s - balayage de ports probable",
+		                 src, failed_conn_limit, failed_conn_window),
+		        $sub=fmt("%d connexions échouées dans la fenêtre", |recent|),
+		        $identifier=cat(src)]);
+	}
+
+event connection_rejected(c: connection)
+	{
+	count_failed_connection(c);
+	}
+
+event connection_attempt(c: connection)
+	{
+	count_failed_connection(c);
 	}
 
 event icmp_echo_request(c: connection, info: icmp_info, id: count, seq: count, payload: string)
@@ -224,3 +244,8 @@ event DNS::log_dns(rec: DNS::Info)
 		        $sub=rec$query,
 		        $identifier=cat(rec$id$orig_h, rec$query)]);
 	}
+
+# -----------------------------------------------------------------------------
+# 5. Journaux au format JSON (directive placée en fin de fichier, énoncé 4.2 B)
+# -----------------------------------------------------------------------------
+@load policy/tuning/json-logs.zeek
