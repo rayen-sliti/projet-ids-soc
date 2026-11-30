@@ -1,0 +1,10 @@
+<nav search_view="search" color="#6c3483">
+  <view name="tp2_correlation" default="true" />
+  <view name="search" />
+  <collection label="Rapports TP2">
+    <saved source="unclassified" match="TP2" />
+  </collection>
+  <view name="reports" />
+  <view name="alerts" />
+  <view name="dashboards" />
+</nav>

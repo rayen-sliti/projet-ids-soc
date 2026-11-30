@@ -1,0 +1,149 @@
+<!--
+  =============================================================================
+  Règles locales Wazuh - TP2 HIDS
+  Réseau surveillé : 192.168.10.0/24
+
+  Plage d'ID : 100200 - 100299 (réservée aux règles locales)
+  Toutes les règles portent le groupe « tp2 » (filtre Splunk : rule.groups=tp2).
+
+  Test d'une ligne de log : sudo /var/ossec/bin/wazuh-logtest
+  =============================================================================
+-->
+
+<group name="local,tp2,">
+
+  <!-- =================================================================== -->
+  <!-- Authentification                                                    -->
+  <!-- =================================================================== -->
+
+  <!-- Brute force SSH (règles Wazuh 5712 / 5763) depuis le réseau du labo -->
+  <rule id="100201" level="12">
+    <if_sid>5712, 5763</if_sid>
+    <srcip>192.168.10.0/24</srcip>
+    <description>TP2 : brute force SSH depuis $(srcip)</description>
+    <mitre>
+      <id>T1110.001</id>
+    </mitre>
+    <group>authentication_failures,bruteforce,</group>
+  </rule>
+
+  <!-- Connexion réussie après plusieurs échecs (règle Wazuh 40112) :
+       compromission probable du compte -->
+  <rule id="100202" level="14">
+    <if_sid>40112</if_sid>
+    <srcip>192.168.10.0/24</srcip>
+    <description>TP2 : connexion réussie de $(srcip) après un brute force - compromission probable de $(dstuser)</description>
+    <mitre>
+      <id>T1110</id>
+      <id>T1078</id>
+    </mitre>
+    <group>authentication_success,compromission,</group>
+  </rule>
+
+  <!-- Échecs de connexion Windows multiples (règle Wazuh 60204) -->
+  <rule id="100203" level="12">
+    <if_sid>60204</if_sid>
+    <srcip>192.168.10.0/24</srcip>
+    <description>TP2 : brute force Windows depuis $(srcip)</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+    <group>authentication_failures,bruteforce,</group>
+  </rule>
+
+  <!-- =================================================================== -->
+  <!-- Comptes et persistance                                              -->
+  <!-- =================================================================== -->
+
+  <!-- Nouvel utilisateur (règle Wazuh 5902) -->
+  <rule id="100210" level="10">
+    <if_sid>5902</if_sid>
+    <description>TP2 : nouvel utilisateur créé</description>
+    <mitre>
+      <id>T1136.001</id>
+    </mitre>
+    <group>persistence,account_changed,</group>
+  </rule>
+
+  <!-- Modification des fichiers de comptes et de droits -->
+  <rule id="100211" level="12">
+    <if_sid>550, 554</if_sid>
+    <field name="file" type="pcre2">^/etc/(passwd|shadow|group|sudoers)$|^/etc/sudoers\.d/</field>
+    <description>TP2 : fichier de comptes ou de droits modifié</description>
+    <mitre>
+      <id>T1098</id>
+    </mitre>
+    <group>persistence,fim,</group>
+  </rule>
+
+  <!-- Ajout ou modification d'une clé SSH autorisée -->
+  <rule id="100212" level="12">
+    <if_sid>550, 554</if_sid>
+    <field name="file" type="pcre2">/\.ssh/authorized_keys2?$</field>
+    <description>TP2 : clé SSH autorisée ajoutée ou modifiée</description>
+    <mitre>
+      <id>T1098.004</id>
+    </mitre>
+    <group>persistence,fim,</group>
+  </rule>
+
+  <!-- Tâche planifiée ajoutée ou modifiée -->
+  <rule id="100213" level="10">
+    <if_sid>550, 554</if_sid>
+    <field name="file" type="pcre2">^/etc/cron|^/var/spool/cron/</field>
+    <description>TP2 : tâche planifiée ajoutée ou modifiée</description>
+    <mitre>
+      <id>T1053.003</id>
+    </mitre>
+    <group>persistence,fim,</group>
+  </rule>
+
+  <!-- =================================================================== -->
+  <!-- Serveur web                                                         -->
+  <!-- =================================================================== -->
+
+  <!-- Attaques web vues dans les logs du serveur (règles Wazuh 31103-31105 :
+       injection SQL, attaque web courante, XSS) -->
+  <rule id="100220" level="10">
+    <if_sid>31103, 31104, 31105</if_sid>
+    <srcip>192.168.10.0/24</srcip>
+    <description>TP2 : attaque web de $(srcip) vue dans les logs du serveur</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>web_attack,</group>
+  </rule>
+
+  <!-- Attaque web ayant reçu une réponse 200 (règle Wazuh 31106) -->
+  <rule id="100221" level="13">
+    <if_sid>31106</if_sid>
+    <description>TP2 : attaque web réussie (HTTP 200) de $(srcip)</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>web_attack,compromission,</group>
+  </rule>
+
+  <!-- Script exécutable déposé dans la racine web : webshell probable -->
+  <rule id="100222" level="13">
+    <if_sid>554</if_sid>
+    <field name="file" type="pcre2">^/var/www/.*\.(php\d?|phtml|jsp|aspx?|sh|py|pl|cgi)$</field>
+    <description>TP2 : nouveau script dans la racine web, webshell possible</description>
+    <mitre>
+      <id>T1505.003</id>
+    </mitre>
+    <group>web_attack,fim,compromission,</group>
+  </rule>
+
+  <!-- =================================================================== -->
+  <!-- Réponse active                                                      -->
+  <!-- =================================================================== -->
+
+  <!-- IP bloquée par firewall-drop (règle Wazuh 651) -->
+  <rule id="100230" level="10">
+    <if_sid>651</if_sid>
+    <description>TP2 : IP $(srcip) bloquée par la réponse active</description>
+    <group>active_response,</group>
+  </rule>
+
+</group>

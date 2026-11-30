@@ -1,23 +1,28 @@
-# Projet IDS — TP1 NIDS
+# Projet IDS — TP1 NIDS et TP2 HIDS
 
-Mise en place d'un système de détection d'intrusion réseau (NIDS) avec collecte, analyse et visualisation des alertes.
+Mise en place d'un système de détection d'intrusion sur le réseau `192.168.10.0/24` :
+- **TP1 (NIDS)** : détection réseau, avec collecte, analyse et visualisation des alertes ;
+- **TP2 (HIDS)** : détection sur les hôtes avec Wazuh, et corrélation avec le NIDS dans Splunk.
 
 ## Structure du projet
 
-| Dossier      | Contenu                                                        |
-|--------------|----------------------------------------------------------------|
-| `suricata/`  | Configuration de Suricata (`suricata.yaml`), règles, logs      |
-| `zeek/`      | Configuration et scripts Zeek, logs d'analyse du trafic        |
-| `splunk/`    | Configuration Splunk (inputs, index, recherches, dashboards)   |
-| `grafana/`   | Dashboards et configuration des sources de données Grafana     |
-| `scripts/`   | Scripts d'installation, d'automatisation et de test            |
-| `docs/`      | Rapport du TP, captures d'écran, schémas d'architecture        |
+| Dossier             | Contenu                                                              |
+|---------------------|----------------------------------------------------------------------|
+| `suricata/`         | TP1 — configuration de Suricata (`suricata.yaml`), règles locales    |
+| `zeek/`             | TP1 — configuration et scripts de détection Zeek                     |
+| `splunk/tp1_nids/`  | TP1 — application Splunk : ingestion NIDS, alertes, tableau de bord  |
+| `grafana/`          | TP1 — pile Alloy / Loki / Grafana et tableau de bord                 |
+| `wazuh/`            | TP2 — manager (`ossec.conf`), règles locales, config centralisée des agents |
+| `splunk/tp2_hids/`  | TP2 — application Splunk : ingestion Wazuh, corrélation NIDS + HIDS  |
+| `scripts/`          | Scripts d'installation, de déploiement et de test                    |
+| `docs/`             | Architecture, procédure d'installation, rapport                      |
 
 ## Composants
 
 - **Suricata** : IDS basé sur des signatures, génère les alertes (`eve.json`).
 - **Zeek** : analyse du trafic réseau et production de logs détaillés (conn, dns, http…).
-- **Splunk** : indexation et corrélation des logs Suricata et Zeek.
+- **Wazuh** : HIDS ; intégrité des fichiers, analyse des journaux, rootkits, réponse active.
+- **Splunk** : indexation et corrélation des logs Suricata, Zeek et Wazuh.
 - **Grafana** : visualisation des alertes et des métriques réseau.
 
 ## Démarrage rapide

@@ -1,0 +1,180 @@
+<form version="1.1" theme="dark">
+  <label>TP2 - Corrélation NIDS + HIDS</label>
+  <description>Suricata / Zeek (réseau) et Wazuh (hôtes) sur le réseau 192.168.10.0/24</description>
+
+  <fieldset submitButton="false" autoRun="true">
+    <input type="time" token="periode">
+      <label>Période</label>
+      <default>
+        <earliest>-24h@h</earliest>
+        <latest>now</latest>
+      </default>
+    </input>
+    <input type="text" token="attaquant">
+      <label>IP attaquante (chronologie)</label>
+      <default>*</default>
+    </input>
+  </fieldset>
+
+  <!-- Indicateurs -->
+  <row>
+    <panel>
+      <title>Détections NIDS</title>
+      <single>
+        <search>
+          <query>`tp2_nids` | stats count</query>
+          <earliest>$periode.earliest$</earliest>
+          <latest>$periode.latest$</latest>
+        </search>
+        <option name="drilldown">none</option>
+      </single>
+    </panel>
+    <panel>
+      <title>Alertes HIDS (Wazuh)</title>
+      <single>
+        <search>
+          <query>`tp2_hids` | stats count</query>
+          <earliest>$periode.earliest$</earliest>
+          <latest>$periode.latest$</latest>
+        </search>
+        <option name="drilldown">none</option>
+      </single>
+    </panel>
+    <panel>
+      <title>Alertes Wazuh critiques (niveau 12+)</title>
+      <single>
+        <search>
+          <query>`tp2_hids` rule.level&gt;=12 | stats count</query>
+          <earliest>$periode.earliest$</earliest>
+          <latest>$periode.latest$</latest>
+        </search>
+        <option name="rangeColors">["0x53a051","0xdc4e41"]</option>
+        <option name="rangeValues">[0]</option>
+        <option name="useColors">1</option>
+        <option name="drilldown">none</option>
+      </single>
+    </panel>
+    <panel>
+      <title>Attaquants vus par NIDS ET HIDS</title>
+      <single>
+        <search>
+          <query>`tp2_nids` OR `tp2_hids` | `tp2_attaquant` | stats dc(couche) AS n BY attaquant | where n=2 | stats count</query>
+          <earliest>$periode.earliest$</earliest>
+          <latest>$periode.latest$</latest>
+        </search>
+        <option name="rangeColors">["0x53a051","0xf1813f"]</option>
+        <option name="rangeValues">[0]</option>
+        <option name="useColors">1</option>
+        <option name="drilldown">none</option>
+      </single>
+    </panel>
+  </row>
+
+  <!-- Évolution -->
+  <row>
+    <panel>
+      <title>Détections dans le temps, par outil</title>
+      <chart>
+        <search>
+          <query>`tp2_nids` OR `tp2_hids` | `tp2_attaquant` | timechart count BY outil</query>
+          <earliest>$periode.earliest$</earliest>
+          <latest>$periode.latest$</latest>
+        </search>
+        <option name="charting.chart">column</option>
+        <option name="charting.chart.stackMode">stacked</option>
+        <option name="charting.axisTitleX.visibility">collapsed</option>
+      </chart>
+    </panel>
+  </row>
+
+  <!-- Corrélation -->
+  <row>
+    <panel>
+      <title>Couverture NIDS / HIDS par attaquant</title>
+      <table>
+        <search ref="TP2 - Couverture NIDS et HIDS par attaquant">
+          <earliest>$periode.earliest$</earliest>
+          <latest>$periode.latest$</latest>
+        </search>
+        <option name="count">10</option>
+        <option name="drilldown">cell</option>
+        <format type="color" field="couverture">
+          <colorPalette type="map">{"NIDS + HIDS":#DC4E41,"NIDS seul":#F1813F,"HIDS seul":#F8BE34}</colorPalette>
+        </format>
+        <drilldown>
+          <set token="form.attaquant">$row.attaquant$</set>
+        </drilldown>
+      </table>
+    </panel>
+  </row>
+
+  <!-- HIDS -->
+  <row>
+    <panel>
+      <title>Top 10 règles Wazuh</title>
+      <table>
+        <search ref="TP2 - Top 10 règles Wazuh">
+          <earliest>$periode.earliest$</earliest>
+          <latest>$periode.latest$</latest>
+        </search>
+        <option name="drilldown">none</option>
+      </table>
+    </panel>
+    <panel>
+      <title>Alertes Wazuh par hôte et par niveau</title>
+      <chart>
+        <search>
+          <query>`tp2_hids` | eval niveau=case(level&gt;=12, "Critique (12+)", level&gt;=7, "Élevé (7-11)", true(), "Faible (3-6)") | chart count OVER dest_host BY niveau</query>
+          <earliest>$periode.earliest$</earliest>
+          <latest>$periode.latest$</latest>
+        </search>
+        <option name="charting.chart">bar</option>
+        <option name="charting.chart.stackMode">stacked</option>
+      </chart>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <title>Techniques MITRE ATT&amp;CK (Wazuh)</title>
+      <table>
+        <search ref="TP2 - Techniques MITRE ATT&amp;CK détectées">
+          <earliest>$periode.earliest$</earliest>
+          <latest>$periode.latest$</latest>
+        </search>
+        <option name="drilldown">none</option>
+      </table>
+    </panel>
+    <panel>
+      <title>Intégrité des fichiers (FIM)</title>
+      <table>
+        <search>
+          <query>`tp2_hids` "rule.groups{}"=syscheck | table _time dest_host file_path syscheck.event rule_id signature | head 50</query>
+          <earliest>$periode.earliest$</earliest>
+          <latest>$periode.latest$</latest>
+        </search>
+        <option name="count">10</option>
+        <option name="drilldown">none</option>
+      </table>
+    </panel>
+  </row>
+
+  <!-- Chronologie -->
+  <row>
+    <panel>
+      <title>Chronologie de l'attaquant $attaquant$ (cliquer une ligne de la couverture pour la remplir)</title>
+      <table>
+        <search>
+          <query>`tp2_nids` OR `tp2_hids` | `tp2_attaquant` | search attaquant="$attaquant$" | sort 0 _time | table _time couche outil attaquant dest_ip dest_host detail</query>
+          <earliest>$periode.earliest$</earliest>
+          <latest>$periode.latest$</latest>
+        </search>
+        <option name="count">20</option>
+        <option name="drilldown">none</option>
+        <format type="color" field="couche">
+          <colorPalette type="map">{"NIDS":#1F77B4,"HIDS":#9467BD}</colorPalette>
+        </format>
+      </table>
+    </panel>
+  </row>
+</form>
